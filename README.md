@@ -4,13 +4,14 @@
 [![CI](https://github.com/Gabriel-Darbord/pharo-wasmtime/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/Gabriel-Darbord/pharo-wasmtime/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Run WebAssembly modules from Pharo, in a sandbox.
+Run WebAssembly components and modules from Pharo, in a sandbox.
 
-Libraries written in Rust, C, Go or Zig can be published as
-[WebAssembly](https://webassembly.org) modules: one file that runs on every
-system. A module can touch nothing that you did not give it, so you can also run
-code that you do not trust, with a limit on its time and on its memory. This
-project calls the C API of [Wasmtime](https://wasmtime.dev) from a Pharo image.
+Libraries written in Rust, C, Go or Python can be published as
+[WebAssembly](https://webassembly.org): one file that runs on every system. It can
+touch nothing that you did not give it, so you can also run code that you do not
+trust, with a limit on its time and on its memory. A module speaks only in numbers.
+A component speaks in texts, lists, records and objects, and is used like something
+made of Pharo. This project calls the C API of [Wasmtime](https://wasmtime.dev) from a Pharo image.
 It needs no other process and no C compiler.
 
 ## Install
@@ -42,6 +43,28 @@ WasmLibrary path: '/path/to/libwasmtime.so'.
 
 ## Example
 
+This component is a library written in Rust that reads Markdown. The project
+publishes it, and this downloads it once:
+
+```smalltalk
+WasmMarkdown new download.
+```
+
+`fromFile:` loads a component. Its functions are called like blocks, and take and
+answer objects of Pharo:
+
+```smalltalk
+| component instance |
+component := WasmComponent fromFile: WasmMarkdown new file.
+instance := component instantiate.
+(instance at: 'render') value: '# Hello' "'<h1>Hello</h1>
+'"
+```
+
+It got nothing of the image or the computer, and could only compute.
+[Components](docs/components.md) shows the rest: resources, functions of Pharo that a
+component calls, and errors.
+
 A module can be in its binary form or in its text form. An exported function is
 called like a block:
 
@@ -69,7 +92,7 @@ instance := (WasmModule fromText: '(module
 	do: [ :error | 'stopped' ] "'stopped'"
 ```
 
-Three published programs are ready to use: QuickJS, written in C, esbuild, written
+Three published programs are ready to use as well: QuickJS, written in C, esbuild, written
 in Go, and wasm-tools, written in Rust. Here Pharo runs a script in JavaScript,
 which can touch neither the image nor the computer:
 
@@ -80,9 +103,13 @@ WasmQuickJS new valueOf: '[1, 2, 3].map(x => x * x)' "#(1 4 9)"
 
 ## What it does not do
 
-- It runs core modules, and WASI programs of the version `wasi_snapshot_preview1`.
-  It does not run components, which are another format, with WASI 0.2 and later.
-- A WASI program has no network.
+- It has WASI 0.2 for components and `wasi_snapshot_preview1` for modules. WASI 0.3 and
+  the asynchronous part of the component model, with `future` and `stream`, are not
+  there.
+- A program has no network, and the interface `wasi:http` is left out.
+- After a trap or a limit, a component cannot be called again. Make a new instance.
+- It does not write the interface of a component, or a component, for you. The tools of
+  each language do.
 - To compile a large module stops the image for some seconds. The compiled code can
   be kept in a file.
 - It was not run on Windows. The code for Windows is there, and nothing more is
@@ -105,22 +132,29 @@ WasmQuickJS new valueOf: '[1, 2, 3].map(x => x * x)' "#(1 4 9)"
 - [Calling a module](docs/calling.md): values, memories, tables, globals and traps.
 - [Giving functions to a module](docs/pharo-functions.md): blocks, and what an
   error or a non-local return in them does.
+- [Components](docs/components.md): when to take one, how to look at it and call it,
+  resources, and functions of Pharo for it.
+- [The values of components](docs/component-values.md): which object stands for each
+  type of WIT.
 - [Limits](docs/limits.md): time, fuel, memory, tables and stack.
 - [WASI programs](docs/programs.md): arguments, input, output and folders.
-- [Three published programs](docs/published-modules.md): where they come from, and
-  how to use another one.
-- [The sandbox](docs/sandbox.md): what it promises, and what it does not.
+- [Published programs and components](docs/published-modules.md): where they come from,
+  and how to use another one.
+- [The sandbox](docs/sandbox.md): what it promises, what a component can reach, and what
+  is not promised.
 - [Signals and the VM](docs/safety.md): the setting that keeps the image alive.
 - [Speed](docs/speed.md): what a call costs, and a computation beside the same in
   Pharo.
-- [The WebAssembly test suite](docs/test-suite.md): the result, and how it is run.
+- [The WebAssembly test suites](docs/test-suite.md): the results, and how they are run.
 - [Development](docs/development.md): the packages, the tests and the scripts.
 - [Changelog](CHANGELOG.md)
 
 ## Licence
 
-This project has the [MIT](LICENSE) licence. What comes from somewhere else is
-downloaded, and is not in this repository:
+This project has the [MIT](LICENSE) licence. The compiled components in the folder
+`components` also hold code of others, and [their licences](components/LICENSES.md) are
+beside them. Everything else that comes from somewhere else is downloaded, and is not in
+this repository:
 
 - Wasmtime has the licence
   [Apache-2.0 with the LLVM exception](https://github.com/bytecodealliance/wasmtime/blob/v52.0.1/LICENSE).
@@ -128,5 +162,6 @@ downloaded, and is not in this repository:
   its headers.
 - The [three published programs](docs/published-modules.md) have the licences MIT
   and Apache-2.0.
-- The [WebAssembly test suite](https://github.com/WebAssembly/testsuite) has the
-  licence Apache-2.0.
+- The test suites of [WebAssembly](https://github.com/WebAssembly/testsuite) and of the
+  [component model](https://github.com/WebAssembly/component-model) have the licence
+  Apache-2.0, and the one of Wasmtime has the licence of Wasmtime.

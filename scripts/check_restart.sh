@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Save an image with open modules and running calls, start it again, and check
-# that each of them signals an error and that new modules work.
+# Save an image with open modules, components and running calls, start it again, and
+# check that each of them signals an error and that new ones work.
 #
 #   scripts/check_restart.sh <vm> <image>
 #

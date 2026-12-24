@@ -38,6 +38,23 @@ WasmInspectionTest >> rowsOf: aTable [
 ]
 
 { #category : 'tests' }
+WasmInspectionTest >> testComponent [
+
+	| component panes tree |
+	component := WasmComponent fromText: '(component
+		(import "my:app/log" (instance (export "write" (func (param "text" string)))))
+		(import "greet" (func (param "name" string) (result string))))'.
+	panes := self panesOf: component.
+	self assert: (panes at: 'WIT') text equals: component wit.
+	tree := panes at: 'Imports'.
+	self
+		assert: (tree roots collect: [ :each | tree columns collect: [ :column | column readObject: each ] as: Array ] as: Array)
+		equals: #( #( 'my:app/log' 'interface' '1 functions' ) #( 'greet' 'function' 'func(name: string) -> string' ) ).
+	self assert: ((tree childrenFor: tree roots first) collect: [ :each | each key ] as: Array) equals: #( 'write' ).
+	self deny: ((self panesOf: (WasmComponent fromText: '(component)')) includesKey: 'Imports')
+]
+
+{ #category : 'tests' }
 WasmInspectionTest >> testInstance [
 
 	| instance rows |

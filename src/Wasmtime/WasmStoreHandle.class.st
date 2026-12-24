@@ -41,10 +41,10 @@ WasmStoreHandle >> initialize [
 
 { #category : 'calls' }
 WasmStoreHandle >> releaseFuture: aFuture [
-	"Drop a call that is over or left. Those that it waited for go first: they are gone already, unless something interrupted their end."
+	"Drop a call that is over or left. Those that it waited for go first: they are gone already, unless something interrupted their end. Something can also have interrupted its beginning, and I do not know it then."
 
 	| last |
-	(futures includes: aFuture) ifFalse: [ ^ self ].
+	(futures includes: aFuture) ifFalse: [ ^ aFuture release ].
 	[
 		last := futures removeLast.
 		last release.

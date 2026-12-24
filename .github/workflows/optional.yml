@@ -1,8 +1,9 @@
 name: Optional CI
 
 # The jobs no merge waits for: Pharo 15, the development version, which can
-# break from upstream. They run on the same changes as CI and show on the pull
-# request, but no gate reads them.
+# break from upstream, and the components, whose tools come from several places.
+# They run on the same changes as CI and show on the pull request, but no gate
+# reads them.
 
 on:
   push:
@@ -29,3 +30,15 @@ jobs:
     with:
       smalltalk: ${{ matrix.smalltalk }}
       optional: true
+
+  components:
+    name: Components are what their sources give
+    needs: changes
+    if: needs.changes.outputs.pharo == 'true'
+    # The Rust compiler gives other bytes on another processor. The files were made on arm64.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: scripts/build_components.sh --check

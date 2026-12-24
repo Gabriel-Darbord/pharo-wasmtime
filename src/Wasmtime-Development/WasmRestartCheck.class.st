@@ -1,5 +1,5 @@
 "
-I check what happens to modules, instances and running calls when the image is saved and started again. The memory of Wasmtime is gone then. A unit test cannot do that, so I work in two steps, each in a process of its own. The script scripts/check_restart.sh does them with a copy of an image:
+I check what happens to modules, components, instances, resources and running calls when the image is saved and started again. The memory of Wasmtime is gone then. A unit test cannot do that, so I work in two steps, each in a process of its own. The script scripts/check_restart.sh does them with a copy of an image:
 
 	pharo copy.image eval --save ""WasmRestartCheck prepare""
 	pharo copy.image eval ""WasmRestartCheck verify""
@@ -8,10 +8,12 @@ Class-side variable:
 - check: the one that the first step leaves for the second one
 
 Instance variables:
-- module, instance: open when the image is saved
-- compiled: the compiled code of the module, as bytes of Pharo
+- module, instance, component, componentInstance: open when the image is saved
+- thing: a resource of the component, open when the image is saved
+- compiled, compiledComponent: the compiled code of the module and of the component, as bytes of Pharo
 - results: what the calls that ran during the save ended with
 - processes: the processes of these calls
+
 "
 Class {
 	#name : 'WasmRestartCheck',
@@ -21,7 +23,11 @@ Class {
 		'instance',
 		'compiled',
 		'results',
-		'processes'
+		'processes',
+		'component',
+		'componentInstance',
+		'compiledComponent',
+		'thing'
 	],
 	#classInstVars : [
 		'check'
@@ -49,6 +55,30 @@ WasmRestartCheck class >> verify [
 ]
 
 { #category : 'accessing' }
+WasmRestartCheck >> componentText [
+
+	^ '(component
+	(import "pause" (func $pause))
+	(core func $pause (canon lower (func $pause)))
+	(type $r (resource (rep i32)))
+	(core func $new (canon resource.new $r))
+	(core module $code
+		(import "" "new" (func $new (param i32) (result i32)))
+		(import "" "pause" (func $pause))
+		(func (export "new") (param i32) (result i32) (call $new (local.get 0)))
+		(func (export "read") (param i32) (result i32) (local.get 0))
+		(func (export "pause") (call $pause))
+		(func (export "loop") (loop $again (br $again))))
+	(core instance $code (instantiate $code
+		(with "" (instance (export "new" (func $new)) (export "pause" (func $pause))))))
+	(export $thing "thing" (type $r))
+	(func (export "[constructor]thing") (param "number" u32) (result (own $thing)) (canon lift (core func $code "new")))
+	(func (export "[method]thing.read") (param "self" (borrow $thing)) (result u32) (canon lift (core func $code "read")))
+	(func (export "pause") (canon lift (core func $code "pause")))
+	(func (export "loop") (canon lift (core func $code "loop"))))'
+]
+
+{ #category : 'accessing' }
 WasmRestartCheck >> moduleText [
 
 	^ '(module
@@ -67,22 +97,29 @@ WasmRestartCheck >> newInstanceOf: aModule [
 	^ aModule instantiateWith: [ :imports | imports at: 'pharo' at: 'pause' do: [ 1 second wait ] ]
 ]
 
+{ #category : 'private' }
+WasmRestartCheck >> newInstanceOfComponent: aComponent [
+
+	^ aComponent instantiateWith: [ :given | given at: 'pause' do: [ 1 second wait ] ]
+]
+
 { #category : 'running' }
 WasmRestartCheck >> prepare [
-	"Leave everything open, and two calls that run: one computes, and one waits for Pharo."
+	"Leave everything open, and four calls that run: in a module and in a component, one computes, and one waits for Pharo."
 
 	module := WasmModule fromText: self moduleText.
 	compiled := module compiledBytes.
 	instance := self newInstanceOf: module.
 	self use: instance.
+	component := WasmComponent fromText: self componentText.
+	compiledComponent := component compiledBytes.
+	componentInstance := self newInstanceOfComponent: component.
+	thing := self useComponent: componentInstance.
 	results := OrderedCollection new.
-	processes := #( 'loop' 'pause' ) collect: [ :name |
-			             | function |
-			             function := (self newInstanceOf: module) at: name.
-			             [
-				             results add: ([ function value ]
-						              on: Error
-						              do: [ :error | error class name ]) ] forkAt: Processor userBackgroundPriority ].
+	processes := #( 'loop' 'pause' ) flatCollect: [ :name |
+			             {
+				             (self startCall: ((self newInstanceOf: module) at: name)).
+				             (self startCall: ((self newInstanceOfComponent: component) at: name)) } ].
 	200 milliSeconds wait
 ]
 
@@ -93,6 +130,16 @@ WasmRestartCheck >> shouldBeClosed: aBlock [
 		on: WasmClosedError
 		do: [ :error | ^ self ].
 	self error: 'Something from before the restart was used: ' , aBlock sourceNode formattedCode
+]
+
+{ #category : 'private' }
+WasmRestartCheck >> startCall: aFunction [
+	"Answer the process of a call that keeps how it ended."
+
+	^ [
+		  results add: ([ aFunction value ]
+				   on: Error
+				   do: [ :error | error class name ]) ] forkAt: Processor userBackgroundPriority
 ]
 
 { #category : 'private' }
@@ -108,20 +155,34 @@ WasmRestartCheck >> use: anInstance [
 	(anInstance at: 'global') value: 8
 ]
 
+{ #category : 'private' }
+WasmRestartCheck >> useComponent: anInstance [
+	"Answer a resource that is still open."
+
+	| new |
+	new := (anInstance at: 'thing') value: 7.
+	(new at: 'read') value = 7 ifFalse: [ self error: 'The resource holds another number' ].
+	^ new
+]
+
 { #category : 'running' }
 WasmRestartCheck >> verify [
-	"What is from before signals an error, and new modules work."
+	"What is from before signals an error, and new modules and components work."
 
-	(module isOpen or: [ instance store isOpen ]) ifTrue: [ self error: 'The image was not started again' ].
+	(module isOpen or: [ instance store isOpen or: [ component isOpen or: [ thing isOpen ] ] ]) ifTrue: [
+		self error: 'The image was not started again' ].
 	self verifyClosed.
-	self use: (self newInstanceOf: (WasmModule fromText: self moduleText)).
-	self use: (self newInstanceOf: (WasmModule fromCompiledBytes: compiled engine: WasmEngine default)).
+	self verifyClosedComponent.
+	self verifyNew.
 	self verifyRunningCalls.
+	thing close.
+	component close.
+	componentInstance store close.
 	module close.
 	instance store close.
-	module := instance := nil.
+	module := instance := component := componentInstance := thing := nil.
 	3 timesRepeat: [ Smalltalk garbageCollect ].
-	self use: (self newInstanceOf: (WasmModule fromText: self moduleText))
+	self verifyNew
 ]
 
 { #category : 'running' }
@@ -140,6 +201,29 @@ WasmRestartCheck >> verifyClosed [
 	module exports size = 6 ifFalse: [ self error: 'The exports of the module are gone' ].
 	module printString.
 	instance printString
+]
+
+{ #category : 'running' }
+WasmRestartCheck >> verifyClosedComponent [
+
+	{
+		[ self newInstanceOfComponent: component ].
+		[ component compiledBytes ].
+		[ (componentInstance at: 'thing') value: 1 ].
+		[ (thing at: 'read') value ] } do: [ :each | self shouldBeClosed: each ].
+	component exports isEmpty ifTrue: [ self error: 'The exports of the component are gone' ].
+	component printString.
+	componentInstance printString.
+	thing printString
+]
+
+{ #category : 'running' }
+WasmRestartCheck >> verifyNew [
+
+	self use: (self newInstanceOf: (WasmModule fromText: self moduleText)).
+	self use: (self newInstanceOf: (WasmModule fromCompiledBytes: compiled engine: WasmEngine default)).
+	self useComponent: (self newInstanceOfComponent: (WasmComponent fromText: self componentText)).
+	self useComponent: (self newInstanceOfComponent: (WasmComponent fromCompiledBytes: compiledComponent engine: WasmEngine default))
 ]
 
 { #category : 'running' }

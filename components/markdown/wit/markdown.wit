@@ -1,0 +1,38 @@
+package pharo-wasmtime:markdown@1.0.0;
+
+/// Reads texts in Markdown, as CommonMark defines it.
+interface documents {
+    /// What a document can have beside CommonMark.
+    flags extensions {
+        tables,
+        footnotes,
+        strikethrough,
+        task-lists,
+        smart-punctuation,
+    }
+
+    record heading {
+        level: u8,
+        text: string,
+    }
+
+    record link {
+        target: string,
+        title: option<string>,
+        text: string,
+    }
+
+    /// A text that is read once, and that answers several questions.
+    resource document {
+        constructor(text: string, extensions: extensions);
+        html: func() -> string;
+        headings: func() -> list<heading>;
+        links: func() -> list<link>;
+    }
+}
+
+world markdown {
+    /// From Markdown to HTML, with the tables, the footnotes and the other extensions.
+    export render: func(text: string) -> string;
+    export documents;
+}

@@ -1,0 +1,96 @@
+package pharo-wasmtime:printer@1.0.0;
+
+/// Values of each type of WIT, also inside each other. What a host gives is printed here, inside
+/// the component. So two hosts that give the same value must get the same text.
+interface values {
+    enum color {
+        red,
+        dark-green,
+        blue,
+    }
+
+    flags rights {
+        read,
+        write-all,
+        run,
+    }
+
+    /// As many as a component can have.
+    flags many-rights {
+        right-0, right-1, right-2, right-3, right-4, right-5, right-6, right-7, right-8,
+        right-9, right-10, right-11, right-12, right-13, right-14, right-15, right-16,
+        right-17, right-18, right-19, right-20, right-21, right-22, right-23, right-24,
+        right-25, right-26, right-27, right-28, right-29, right-30, right-31,
+    }
+
+    record point {
+        x: s32,
+        y: f64,
+        label: option<string>,
+        color: color,
+    }
+
+    variant shape {
+        nothing,
+        circle(f32),
+        named(string),
+        corners(list<point>),
+    }
+
+    record drawing {
+        name: string,
+        %shapes: list<shape>,
+        owner: tuple<string, option<rights>>,
+        saved: result<u64, string>,
+    }
+
+    variant value {
+        a-bool(bool),
+        an-s8(s8),
+        an-s16(s16),
+        an-s32(s32),
+        an-s64(s64),
+        a-u8(u8),
+        a-u16(u16),
+        a-u32(u32),
+        a-u64(u64),
+        an-f32(f32),
+        an-f64(f64),
+        a-char(char),
+        a-string(string),
+        a-color(color),
+        a-rights(rights),
+        a-many-rights(many-rights),
+        a-point(point),
+        a-shape(shape),
+        a-drawing(drawing),
+        a-tuple(tuple<u8, string, f64, bool>),
+        an-option(option<u16>),
+        an-option-of-option(option<option<string>>),
+        a-result(result),
+        a-result-with-value(result<s16>),
+        a-result-with-error(result<_, color>),
+        a-result-with-both(result<point, list<string>>),
+        bools(list<bool>),
+        bytes(list<u8>),
+        integers(list<s64>),
+        singles(list<f32>),
+        doubles(list<f64>),
+        chars(list<char>),
+        strings(list<string>),
+        colors(list<color>),
+        options(list<option<tuple<u32, char>>>),
+        lists(list<list<list<string>>>),
+        results(list<tuple<result<shape, rights>, option<drawing>>>),
+        nothing,
+    }
+
+    /// What Rust prints for each value. A character outside ASCII is written with its number.
+    print: func(values: list<value>) -> list<string>;
+
+    give-back: func(values: list<value>) -> list<value>;
+}
+
+world printer {
+    export values;
+}

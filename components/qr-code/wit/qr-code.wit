@@ -1,0 +1,26 @@
+package pharo-wasmtime:qr-code@1.0.0;
+
+world qr-code {
+    /// How much of the image can be lost: about 7, 15, 25 or 30 percent.
+    enum correction {
+        low,
+        medium,
+        quartile,
+        high,
+    }
+
+    /// A square. The modules are its small squares, row after row, and true is dark.
+    record image {
+        size: u8,
+        modules: list<bool>,
+    }
+
+    variant problem {
+        /// The number of bytes in the text. The largest image holds less.
+        text-too-long(u32),
+        /// C ends a text at its first zero.
+        text-with-zero,
+    }
+
+    export encode: func(text: string, correction: correction) -> result<image, problem>;
+}

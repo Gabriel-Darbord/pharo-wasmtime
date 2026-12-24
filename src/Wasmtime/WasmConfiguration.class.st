@@ -34,10 +34,14 @@ Class {
 
 { #category : 'accessing' }
 WasmConfiguration class >> features [
-	"The proposals of WebAssembly that can be chosen, and the function of C for each."
+	"The proposals of WebAssembly that can be chosen, and the function of C for each. Those whose name begins with component are for components only."
 
 	^ {
 		  (#bulkMemory -> #wasmtime_config_wasm_bulk_memory_set).
+		  (#componentAccessors -> #wasmtime_config_wasm_component_model_accessors_set).
+		  (#componentCanonicalNames -> #wasmtime_config_wasm_component_model_canonical_names_set).
+		  (#componentImplements -> #wasmtime_config_wasm_component_model_implements_set).
+		  (#componentMaps -> #wasmtime_config_wasm_component_model_map_set).
 		  (#customPageSizes -> #wasmtime_config_wasm_custom_page_sizes_set).
 		  (#exceptions -> #wasmtime_config_wasm_exceptions_set).
 		  (#functionReferences -> #wasmtime_config_wasm_function_references_set).
@@ -128,10 +132,15 @@ WasmConfiguration >> isOptimized: aBoolean [
 
 { #category : 'converting' }
 WasmConfiguration >> newNativeFrom: aLibrary [
-	"A new wasm_config_t. The engine takes it and frees it."
+	"A new wasm_config_t. The engine takes it and frees it. The asynchronous part of the component model stays off: the C API of Wasmtime ends the whole process when it meets one of its values."
 
 	| native |
 	native := aLibrary safeConfiguration.
+	self
+		set: #wasmtime_config_concurrency_support_set
+		of: native
+		to: 0
+		from: aLibrary.
 	self
 		set: #wasmtime_config_consume_fuel_set
 		of: native

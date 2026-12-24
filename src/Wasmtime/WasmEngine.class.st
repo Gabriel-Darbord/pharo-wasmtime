@@ -12,7 +12,7 @@ Instance variables:
 - runtime: the library in use
 - handle: owns the wasm_engine_t
 - configuration: the WasmConfiguration that I was made with
-- systemModule: the WasmModule that WasmProgramRun needs, once compiled
+- systemModule: the WasmModule that WasmModuleRun needs, once compiled
 "
 Class {
 	#name : 'WasmEngine',

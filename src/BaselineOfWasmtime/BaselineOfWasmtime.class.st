@@ -2,7 +2,7 @@
 I load the binding to Wasmtime. My groups:
 
 - Core: the binding
-- Examples: three modules of others, used from Pharo
+- Examples: three modules of others and two components, used from Pharo
 - Development: the checks that are too long or too dangerous for the tests, and the measures
 - Tests: the tests, with the packages that they need
 - default: Core and Examples

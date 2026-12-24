@@ -1,5 +1,5 @@
 "
-I am the library of Wasmtime in use, from its loading to the end of the VM. I make the default engine, I own the three functions of Pharo that C calls, and I run one call into WebAssembly at a time.
+I am the library of Wasmtime in use, from its loading to the end of the VM. I make the default engine, I own the functions of Pharo that C calls, and I run one call into WebAssembly at a time.
 
 I am valid in one run of the VM only. After the image was saved and started again, my class makes another one of me, and what was made with me signals a WasmClosedError.
 
@@ -7,7 +7,7 @@ Example:
 
 	WasmRuntime current defaultEngine
 
-How C calls Pharo. Each function that C calls gets one integer from us, a ticket. It names a store, and something in this store: a block, a call, an object. I find the store with it. There are only three callbacks, whatever the number of blocks given to modules.
+How C calls Pharo. Each function that C calls gets one integer from us, a ticket. It names a store, and something in this store: a block, a call, an object. I find the store with it. There are only five callbacks, whatever the number of blocks given to modules and components.
 
 Instance variables:
 - library: the WasmLibrary, open
@@ -150,7 +150,47 @@ WasmRuntime >> createCallbacks [
 		addCallback: #release
 		types: { ticket }
 		returns: TFBasicType void
-		doing: [ :object | self releaseObject: object ]
+		doing: [ :object | self releaseObject: object ].
+	self createComponentCallbacks
+]
+
+{ #category : 'initialization' }
+WasmRuntime >> createComponentCallbacks [
+	"The same for components. #drop answers the address of an error, and 0 is none."
+
+	| ticket address |
+	ticket := TFBasicType uint64.
+	address := TFBasicType pointer.
+	self
+		addCallback: #componentCall
+		types: {
+				ticket.
+				address.
+				address.
+				address.
+				ticket.
+				address.
+				ticket.
+				address.
+				address }
+		returns: TFBasicType void
+		doing: [ :function :context :type :arguments :argumentCount :results :resultCount :error :continuation |
+				self
+					call: function
+					caller: context
+					arguments: arguments
+					results: results
+					continuation: continuation ].
+	self
+		addCallback: #drop
+		types: {
+				ticket.
+				address.
+				TFBasicType uint32 }
+		returns: TFBasicType uint64
+		doing: [ :store :context :number |
+				self dropObject: number in: store.
+				0 ]
 ]
 
 { #category : 'running' }
@@ -164,6 +204,13 @@ WasmRuntime >> critical: aBlock [
 WasmRuntime >> defaultEngine [
 
 	^ defaultEngine ifNil: [ defaultEngine := WasmEngine on: self configuration: WasmConfiguration new ]
+]
+
+{ #category : 'callbacks' }
+WasmRuntime >> dropObject: aNumber in: aTicket [
+	"A component dropped an object of Pharo, and says its number. The store is gone when all its objects are dropped together."
+
+	(self storeOf: aTicket) ifNotNil: [ :store | store components objectWasDroppedAt: aNumber ]
 ]
 
 { #category : 'initialization' }

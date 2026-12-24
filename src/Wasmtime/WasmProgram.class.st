@@ -1,5 +1,5 @@
 "
-I say what a WASI program gets when it runs. WASI is the interface to the system for programs in WebAssembly, and I am for its version named wasi_snapshot_preview1.
+I say what a WASI program gets when it runs. WASI is the interface to the system for programs in WebAssembly. A module has it in the version named wasi_snapshot_preview1, a component in the version 0.2. I am for both.
 
 By default a program gets nothing: no arguments, no environment, an empty input and no folder. What it writes is kept in the image, up to a limit. It can always read the clocks and get random numbers. There is no network.
 
@@ -183,12 +183,14 @@ WasmProgram >> name: aString [
 ]
 
 { #category : 'private' }
-WasmProgram >> newNativeFor: aLibrary [
-	"A wasi_config_t. The store takes it, and frees it."
+WasmProgram >> newNativeFor: aLibrary with: aBlock [
+	"A wasi_config_t. The block can add something. The store takes it, and frees it."
 
 	| configuration |
 	configuration := aLibrary call: #wasi_config_new with: #(  ).
-	[ self fill: configuration library: aLibrary ] ifCurtailed: [ aLibrary call: #wasi_config_delete with: { configuration } ].
+	[
+		self fill: configuration library: aLibrary.
+		aBlock value: configuration ] ifCurtailed: [ aLibrary call: #wasi_config_delete with: { configuration } ].
 	^ configuration
 ]
 

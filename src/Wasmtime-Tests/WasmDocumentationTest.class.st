@@ -12,6 +12,16 @@ Class {
 }
 
 { #category : 'private' }
+WasmDocumentationTest >> anchorsIn: aFile [
+	"The headings, as GitHub writes them in a link."
+
+	^ aFile contents lines select: [ :line | line beginsWith: '#' ] thenCollect: [ :line |
+			  ((line trimLeft: [ :each | each = $# ]) trim asLowercase select: [ :each | each isAlphaNumeric or: [ ' -_' includes: each ] ])
+				  copyReplaceAll: ' '
+				  with: '-' ]
+]
+
+{ #category : 'private' }
 WasmDocumentationTest >> canRun: anExample [
 	"Some need a file of the reader, the network, or a long time."
 
@@ -55,6 +65,12 @@ WasmDocumentationTest >> pages [
 ]
 
 { #category : 'private' }
+WasmDocumentationTest >> publishedModules [
+
+	^ WasmPublishedModule allSubclasses reject: [ :each | each isAbstract ]
+]
+
+{ #category : 'private' }
 WasmDocumentationTest >> runExamplesThat: aBlock [
 
 	| count failures |
@@ -80,25 +96,28 @@ WasmDocumentationTest >> testExamplesWithPublishedModules [
 
 	self timeLimit: 2 minutes.
 	self needLibrary.
-	WasmPublishedModule subclasses do: [ :each | self needModuleOf: each ].
+	WasmPublishedComponent subclasses do: [ :each | self needComponentOf: each ].
+	self publishedModules do: [ :each | self needModuleOf: each ].
 	self runExamplesThat: [ :example | self usesPublishedModule: example ]
 ]
 
 { #category : 'tests' }
 WasmDocumentationTest >> testLinks [
-	"Each page that another one names is there."
+	"Each page and each heading that a page names is there."
 
 	self pages do: [ :page |
 			(page contents allRegexMatches: '\]\([^):]+\)') do: [ :match |
-					| link |
-					link := match copyFrom: 3 to: match size - 1.
-					self assert: (page parent resolve: link) exists description: ('{1} names {2}' format: {
+					| parts target |
+					parts := (match copyFrom: 3 to: match size - 1) splitOn: $#.
+					target := parts first ifEmpty: [ page ] ifNotEmpty: [ :name | page parent resolve: name ].
+					self assert: target exists description: ('{1} names {2}' format: {
 								 page basename.
-								 link }) ] ]
+								 match }).
+					self assertCollection: (self anchorsIn: target) includesAll: parts allButFirst ] ]
 ]
 
 { #category : 'private' }
 WasmDocumentationTest >> usesPublishedModule: anExample [
 
-	^ WasmPublishedModule subclasses anySatisfy: [ :each | anExample includesSubstring: each name ]
+	^ self publishedModules anySatisfy: [ :each | anExample includesSubstring: each name ]
 ]

@@ -14,6 +14,7 @@ Example:
 Instance variables:
 - message: the text of Wasmtime
 - code: the number of the trap, or nil when it is not a trap
+- exitStatus: the number with which a component ended itself, or nil
 - frames: the WasmFrame of the module, the innermost first
 "
 Class {
@@ -22,7 +23,8 @@ Class {
 	#instVars : [
 		'message',
 		'code',
-		'frames'
+		'frames',
+		'exitStatus'
 	],
 	#pools : [
 		'WasmLayout'
@@ -52,11 +54,33 @@ WasmFailure class >> takeTrap: anAddress from: aLibrary [
 			  yourself ] ensure: [ aLibrary call: #wasm_trap_delete with: { anAddress } ]
 ]
 
+{ #category : 'accessing' }
+WasmFailure class >> trapSign [
+	"What comes before the name of a trap in a text of Wasmtime."
+
+	^ 'wasm trap: '
+]
+
+{ #category : 'converting' }
+WasmFailure >> asComponentErrorOr: anErrorClass [
+	"The exception for me, when I ended a call of a component. C gives a trap as an error there, and only its text says which one."
+
+	| start text |
+	start := message findString: self class trapSign.
+	start = 0 ifTrue: [ ^ self asErrorOr: anErrorClass ].
+	text := (message copyFrom: start + self class trapSign size to: message size) copyUpTo: Character lf.
+	^ WasmTrap forNativeText: text frames: frames
+]
+
 { #category : 'converting' }
 WasmFailure >> asErrorOr: anErrorClass [
-	"The exception for me. The class is for an error that is no trap."
+	"The exception for me. The class is for an error that is no trap and no end of a program."
 
 	code ifNotNil: [ ^ WasmTrap forCode: code frames: frames ].
+	exitStatus ifNotNil: [
+			^ WasmExit new
+				  status: exitStatus;
+				  yourself ].
 	^ anErrorClass new
 		  messageText: message;
 		  yourself
@@ -88,6 +112,14 @@ WasmFailure >> framesFrom: aLibrary with: aBlock [
 				  aLibrary call: #wasm_frame_vec_delete with: { vector } ] ]
 ]
 
+{ #category : 'testing' }
+WasmFailure >> isAboutLimit [
+	"Whether a store refused to make something because of its limits. Only the text says it."
+
+	^ #( 'exceeds memory limits' 'exceeds table limits' 'resource limit exceeded' ) anySatisfy: [ :each |
+		  message includesSubstring: each ]
+]
+
 { #category : 'accessing' }
 WasmFailure >> message [
 
@@ -107,6 +139,10 @@ WasmFailure >> readError: anAddress from: aLibrary [
 			            aLibrary call: #wasmtime_error_message with: {
 					            anAddress.
 					            vector } ]) utf8Decoded.
+	aLibrary allocate: 8 during: [ :result |
+			(aLibrary test: #wasmtime_error_exit_status with: {
+					 anAddress.
+					 result }) ifTrue: [ exitStatus := result uint32AtOffset: 0 ] ].
 	frames := self framesFrom: aLibrary with: [ :vector |
 			          aLibrary call: #wasmtime_error_wasm_trace with: {
 					          anAddress.

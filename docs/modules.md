@@ -67,7 +67,9 @@ WasmModule fromText: '(module)' engine: engine.
 
 - `isOptimized: false` compiles faster, and the code is slower.
 - `disable:` and `enable:` take a proposal of WebAssembly, see
-  `WasmConfiguration class >> features`. The others stay as Wasmtime has them.
+  `WasmConfiguration class >> features`. The others stay as Wasmtime has them. Four of
+  them are for components: `#componentMaps` is on, and `#componentAccessors`,
+  `#componentCanonicalNames` and `#componentImplements` are off.
 - `isMetered: false` gives faster code that **nothing can stop**: see
   [Limits](limits.md).
 
@@ -87,6 +89,6 @@ short uses of a module, make a store for each of them. `instantiate` and
 ## After the image was saved and started again
 
 The memory of Wasmtime is not in the image. When the image starts again, each
-module, store and instance of before signals a `WasmClosedError` when it is used,
-and nothing else happens. A call that ran during the save ends with the same error.
+module, component, store, instance and resource of before signals a `WasmClosedError`
+when it is used, and nothing else happens. A call that ran during the save ends with the same error.
 Make the modules again, for example from their compiled code.

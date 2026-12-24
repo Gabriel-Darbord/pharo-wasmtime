@@ -36,7 +36,79 @@ WasmHeaderCheck >> callbacks [
 
 	^ {
 		  (#wasmtime_func_async_callback_t -> #( void #( pointer pointer pointer size pointer size pointer pointer ) )).
-		  (#wasmtime_func_async_continuation_callback_t -> #( bool #( pointer ) )) }
+		  (#wasmtime_func_async_continuation_callback_t -> #( bool #( pointer ) )).
+		  (#wasmtime_component_func_async_callback_t -> #( void #( pointer pointer pointer pointer size pointer size pointer pointer ) )).
+		  (#wasmtime_component_resource_destructor_t -> #( error #( pointer pointer uint32 ) )) }
+]
+
+{ #category : 'facts' }
+WasmHeaderCheck >> componentItemNumbers [
+
+	^ #( COMPONENT COMPONENT_INSTANCE MODULE COMPONENT_FUNC RESOURCE CORE_FUNC TYPE ) withIndexCollect: [ :each :index |
+		  'WASMTIME_COMPONENT_ITEM_' , each -> (index - 1) ]
+]
+
+{ #category : 'facts' }
+WasmHeaderCheck >> componentLayouts [
+	"The vectors of lists, records and the others all have the same form."
+
+	| vectors |
+	vectors := #( vallist valrecord valtuple valflags valmap ) flatCollect: [ :each |
+			           {
+				           (('sizeof(wasmtime_component_{1}_t)' format: { each }) -> VectorSize).
+				           (('offsetof(wasmtime_component_{1}_t, size)' format: { each }) -> 0).
+				           (('offsetof(wasmtime_component_{1}_t, data)' format: { each }) -> VectorData) } ].
+	^ vectors , {
+		  ('sizeof(wasmtime_component_val_t)' -> ComponentValueSize).
+		  ('offsetof(wasmtime_component_val_t, kind)' -> 0).
+		  ('offsetof(wasmtime_component_val_t, of)' -> ComponentValueContent).
+		  ('sizeof(wasmtime_component_valtype_t)' -> ComponentTypeSize).
+		  ('offsetof(wasmtime_component_valtype_t, kind)' -> 0).
+		  ('offsetof(wasmtime_component_valtype_t, of)' -> ComponentTypeContent).
+		  ('sizeof(wasmtime_component_item_t)' -> ComponentItemSize).
+		  ('offsetof(wasmtime_component_item_t, kind)' -> 0).
+		  ('offsetof(wasmtime_component_item_t, of)' -> ComponentItemContent).
+		  ('sizeof(wasmtime_component_func_t)' -> ComponentFunctionSize).
+		  ('sizeof(wasmtime_component_instance_t)' -> ComponentInstanceSize).
+		  ('sizeof(wasmtime_component_valrecord_entry_t)' -> RecordEntrySize).
+		  ('offsetof(wasmtime_component_valrecord_entry_t, name)' -> 0).
+		  ('offsetof(wasmtime_component_valrecord_entry_t, val)' -> RecordEntryValue).
+		  ('sizeof(wasmtime_component_valmap_entry_t)' -> MapEntrySize).
+		  ('offsetof(wasmtime_component_valmap_entry_t, key)' -> 0).
+		  ('offsetof(wasmtime_component_valmap_entry_t, value)' -> MapEntryValue).
+		  ('offsetof(wasmtime_component_valvariant_t, discriminant)' -> 0).
+		  ('offsetof(wasmtime_component_valvariant_t, val)' -> VariantPayload).
+		  ('offsetof(wasmtime_component_valresult_t, is_ok)' -> 0).
+		  ('offsetof(wasmtime_component_valresult_t, val)' -> ResultPayload) }
+]
+
+{ #category : 'facts' }
+WasmHeaderCheck >> componentTypeNumbers [
+	"In the order of WasmWitType class>>#kinds."
+
+	^ #( BOOL S8 S16 S32 S64 U8 U16 U32 U64 F32 F64 CHAR STRING LIST RECORD TUPLE VARIANT ENUM OPTION RESULT FLAGS OWN BORROW FUTURE
+	     STREAM ERROR_CONTEXT MAP ) withIndexCollect: [ :each :index | 'WASMTIME_COMPONENT_VALTYPE_' , each -> (index - 1) ]
+]
+
+{ #category : 'facts' }
+WasmHeaderCheck >> componentValueNumbers [
+
+	| simple |
+	simple := WasmWitInteger all , WasmWitFloat all collect: [ :each | each printString asUppercase -> each ].
+	^ simple , {
+		  ('BOOL' -> WasmWitBoolean new).
+		  ('CHAR' -> WasmWitCharacter new).
+		  ('STRING' -> WasmWitString new).
+		  ('LIST' -> WasmWitList new).
+		  ('RECORD' -> WasmWitRecord new).
+		  ('TUPLE' -> WasmWitTuple new).
+		  ('VARIANT' -> WasmWitVariant new).
+		  ('ENUM' -> WasmWitEnum new).
+		  ('OPTION' -> WasmWitOption new).
+		  ('RESULT' -> WasmWitResult new).
+		  ('FLAGS' -> WasmWitFlags new).
+		  ('RESOURCE' -> WasmWitHandle new).
+		  ('MAP' -> WasmWitMap new) } collect: [ :each | 'WASMTIME_COMPONENT_' , each key -> each value valueKind ]
 ]
 
 { #category : 'facts' }
@@ -47,6 +119,44 @@ WasmHeaderCheck >> constantFor: aName [
 			  aName do: [ :character |
 					  character isUppercase ifTrue: [ stream << '_' ].
 					  stream nextPut: character asUppercase ] ]
+]
+
+{ #category : 'facts' }
+WasmHeaderCheck >> coreLayouts [
+
+	^ {
+		  ('sizeof(wasmtime_val_t)' -> ValueSize).
+		  ('offsetof(wasmtime_val_t, of)' -> ValueContent).
+		  ('offsetof(wasmtime_val_t, kind)' -> 0).
+		  ('sizeof(wasmtime_v128)' -> 16).
+		  ('sizeof(wasmtime_valtype_t)' -> ValueTypeSize).
+		  ('offsetof(wasmtime_valtype_t, kind)' -> 0).
+		  ('offsetof(wasmtime_valtype_t, reftype.nullable)' -> ValueTypeNullable).
+		  ('offsetof(wasmtime_valtype_t, reftype.heaptype.kind)' -> ValueTypeHeapKind).
+		  ('sizeof(wasmtime_extern_t)' -> ExternSize).
+		  ('offsetof(wasmtime_extern_t, kind)' -> 0).
+		  ('offsetof(wasmtime_extern_t, of)' -> ExternContent).
+		  ('sizeof(wasm_byte_vec_t)' -> VectorSize).
+		  ('offsetof(wasm_byte_vec_t, size)' -> 0).
+		  ('offsetof(wasm_byte_vec_t, data)' -> VectorData).
+		  ('sizeof(wasm_valtype_vec_t)' -> VectorSize).
+		  ('offsetof(wasm_valtype_vec_t, data)' -> VectorData).
+		  ('sizeof(wasm_frame_vec_t)' -> VectorSize).
+		  ('sizeof(wasmtime_func_t)' -> FunctionSize).
+		  ('sizeof(wasmtime_memory_t)' -> MemorySize).
+		  ('sizeof(wasmtime_global_t)' -> GlobalSize).
+		  ('sizeof(wasmtime_table_t)' -> TableSize).
+		  ('sizeof(wasmtime_instance_t)' -> InstanceSize).
+		  ('sizeof(wasmtime_anyref_t)' -> ReferenceSize).
+		  ('sizeof(wasmtime_externref_t)' -> ReferenceSize).
+		  ('sizeof(wasmtime_exnref_t)' -> ReferenceSize).
+		  ('offsetof(wasmtime_async_continuation_t, callback)' -> 0).
+		  ('offsetof(wasmtime_async_continuation_t, env)' -> ContinuationEnvironment).
+		  ('offsetof(wasmtime_async_continuation_t, finalizer)' -> ContinuationFinalizer).
+		  ('sizeof(wasm_limits_t)' -> LimitsSize).
+		  ('offsetof(wasm_limits_t, min)' -> 0).
+		  ('offsetof(wasm_limits_t, max)' -> LimitsMaximum).
+		  ('wasm_limits_max_default' -> 16rFFFFFFFF) }
 ]
 
 { #category : 'running' }
@@ -113,46 +223,22 @@ WasmHeaderCheck >> heapNumbers [
 WasmHeaderCheck >> layouts [
 	"What the binding uses, by the expression of C that must give it."
 
-	^ {
-		  ('sizeof(wasmtime_val_t)' -> ValueSize).
-		  ('offsetof(wasmtime_val_t, of)' -> ValueContent).
-		  ('offsetof(wasmtime_val_t, kind)' -> 0).
-		  ('sizeof(wasmtime_v128)' -> 16).
-		  ('sizeof(wasmtime_valtype_t)' -> ValueTypeSize).
-		  ('offsetof(wasmtime_valtype_t, kind)' -> 0).
-		  ('offsetof(wasmtime_valtype_t, reftype.nullable)' -> ValueTypeNullable).
-		  ('offsetof(wasmtime_valtype_t, reftype.heaptype.kind)' -> ValueTypeHeapKind).
-		  ('sizeof(wasmtime_extern_t)' -> ExternSize).
-		  ('offsetof(wasmtime_extern_t, kind)' -> 0).
-		  ('offsetof(wasmtime_extern_t, of)' -> ExternContent).
-		  ('sizeof(wasm_byte_vec_t)' -> VectorSize).
-		  ('offsetof(wasm_byte_vec_t, size)' -> 0).
-		  ('offsetof(wasm_byte_vec_t, data)' -> VectorData).
-		  ('sizeof(wasm_valtype_vec_t)' -> VectorSize).
-		  ('offsetof(wasm_valtype_vec_t, data)' -> VectorData).
-		  ('sizeof(wasm_frame_vec_t)' -> VectorSize).
-		  ('sizeof(wasmtime_func_t)' -> FunctionSize).
-		  ('sizeof(wasmtime_memory_t)' -> MemorySize).
-		  ('sizeof(wasmtime_global_t)' -> GlobalSize).
-		  ('sizeof(wasmtime_table_t)' -> TableSize).
-		  ('sizeof(wasmtime_instance_t)' -> InstanceSize).
-		  ('sizeof(wasmtime_anyref_t)' -> ReferenceSize).
-		  ('sizeof(wasmtime_externref_t)' -> ReferenceSize).
-		  ('sizeof(wasmtime_exnref_t)' -> ReferenceSize).
-		  ('offsetof(wasmtime_async_continuation_t, callback)' -> 0).
-		  ('offsetof(wasmtime_async_continuation_t, env)' -> ContinuationEnvironment).
-		  ('offsetof(wasmtime_async_continuation_t, finalizer)' -> ContinuationFinalizer).
-		  ('sizeof(wasm_limits_t)' -> LimitsSize).
-		  ('offsetof(wasm_limits_t, min)' -> 0).
-		  ('offsetof(wasm_limits_t, max)' -> LimitsMaximum).
-		  ('wasm_limits_max_default' -> 16rFFFFFFFF) }
+	^ self coreLayouts , self componentLayouts
 ]
 
 { #category : 'facts' }
 WasmHeaderCheck >> numbers [
 	"The numbers of kinds, by their name in C."
 
-	^ self valueNumbers , self externNumbers , self externTypeNumbers , self heapNumbers , self trapNumbers
+	^ {
+		  self valueNumbers.
+		  self externNumbers.
+		  self externTypeNumbers.
+		  self heapNumbers.
+		  self trapNumbers.
+		  self componentItemNumbers.
+		  self componentTypeNumbers.
+		  self componentValueNumbers } flattened
 ]
 
 { #category : 'program' }
@@ -254,10 +340,15 @@ WasmHeaderCheck >> signatures [
 { #category : 'facts' }
 WasmHeaderCheck >> trapNumbers [
 
-	^ WasmTrap codes withIndexCollect: [ :each :index |
-			  'WASMTIME_TRAP_CODE_' , (each first = #unreachable
-				   ifTrue: [ 'UNREACHABLE_CODE_REACHED' ]
-				   ifFalse: [ self constantFor: each first ]) -> (index - 1) ]
+	| numbers |
+	numbers := WasmTrap codes withIndexCollect: [ :each :index |
+			           'WASMTIME_TRAP_CODE_' , (each first = #unreachable
+				            ifTrue: [ 'UNREACHABLE_CODE_REACHED' ]
+				            ifFalse: [ self constantFor: each first ]) -> (index - 1) ].
+	^ numbers
+	  ,
+	  (WasmTrap componentCodes associations collect: [ :each |
+		   'WASMTIME_TRAP_CODE_' , (self constantFor: each value first) -> each key ])
 ]
 
 { #category : 'running' }

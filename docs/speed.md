@@ -26,6 +26,23 @@ A WASI program pays more for each function that works with files, arguments or
 variables: about 45 microseconds, and the time of the function itself. Pharo is asked
 each time, so that the image goes on: see [WASI programs](programs.md).
 
+## Calls with a component
+
+The same work with a component, with a module where Pharo writes and reads the memory by
+hand, and with the same component in Python:
+
+| What | Component | Module, by hand | Python |
+| --- | ---: | ---: | ---: |
+| Add two numbers | 5.4 microseconds | 3.8 microseconds | 11 microseconds |
+| Give a text of 16 characters back | 9.0 microseconds | 22 microseconds | 12 microseconds |
+| Give a list of 100,000 numbers back | 6.3 milliseconds | 12 milliseconds | 109 milliseconds |
+
+- A component costs a little more for each call, and less as soon as there is a text or
+  a list. With a module, each of these takes several calls.
+- Python is measured with the package `wasmtime` 51.0.0, the newest one that was
+  published: `scripts/measure_values.py`. It uses the same C API.
+- The first two columns are part of `WasmBenchmark`.
+
 ## The start of a module
 
 | What | Time |
@@ -39,6 +56,8 @@ each time, so that the image goes on: see [WASI programs](programs.md).
 | Load esbuild from its compiled code | 13 milliseconds |
 | Compile wasm-tools, 16 MB | 1.5 seconds |
 | Load wasm-tools from its compiled code | 13 milliseconds |
+| Compile the component `markdown.wasm`, 253 kB | 140 milliseconds |
+| Load `markdown.wasm` from its compiled code | 0.6 milliseconds |
 
 An instance is cheap. Make a new one for each use when you want the module to
 begin again with a clean memory.
