@@ -30,7 +30,12 @@ WasmFunctionDeclarations class >> all [
 		self failureFunctions.
 		self externFunctions.
 		self referenceFunctions.
-		self wasiFunctions } do: [ :each | each do: [ :declaration | declarations at: declaration first put: declaration allButFirst ] ].
+		self wasiFunctions.
+		self componentFunctions.
+		self componentCallFunctions.
+		self componentTypeFunctions.
+		self componentValueFunctions } do: [ :each |
+		each do: [ :declaration | declarations at: declaration first put: declaration allButFirst ] ].
 	^ declarations
 ]
 
@@ -56,13 +61,92 @@ WasmFunctionDeclarations class >> callFunctions [
 ]
 
 { #category : 'private' }
+WasmFunctionDeclarations class >> componentCallFunctions [
+
+	^ #( #( wasmtime_component_func_call_async pointer #( pointer pointer pointer size pointer size pointer ) )
+	     #( wasmtime_component_linker_new pointer #( pointer ) ) #( wasmtime_component_linker_delete void #( pointer ) )
+	     #( wasmtime_component_linker_root pointer #( pointer ) ) #( wasmtime_component_linker_instance_add_instance
+	        error #( pointer pointer size pointer ) )
+	     #( wasmtime_component_linker_instance_add_module error #( pointer pointer size pointer ) )
+	     #( wasmtime_component_linker_instance_add_func_async error #( pointer pointer size pointer uint64 pointer ) )
+	     #( wasmtime_component_linker_instance_add_resource error #( pointer pointer size pointer pointer uint64 pointer ) )
+	     #( wasmtime_component_linker_instance_delete void #( pointer ) )
+	     #( wasmtime_component_linker_instantiate_async pointer #( pointer pointer pointer pointer pointer ) )
+	     #( wasmtime_component_linker_add_wasip2_async error #( pointer ) )
+	     #( wasmtime_component_instance_get_export_index pointer #( pointer pointer pointer pointer size ) )
+	     #( wasmtime_component_instance_get_func bool #( pointer pointer pointer pointer ) )
+	     #( wasmtime_component_export_index_delete void #( pointer ) ) )
+]
+
+{ #category : 'private' }
+WasmFunctionDeclarations class >> componentFunctions [
+
+	^ #( #( wasmtime_component_new error #( pointer pointer size pointer ) )
+	     #( wasmtime_component_serialize error #( pointer pointer ) ) #( wasmtime_component_deserialize
+	        error #( pointer pointer size pointer ) ) #( wasmtime_component_delete void #( pointer ) )
+	     #( wasmtime_component_type pointer #( pointer ) ) #( wasmtime_component_type_delete void #( pointer ) )
+	     #( wasmtime_component_type_import_count size #( pointer pointer ) )
+	     #( wasmtime_component_type_import_nth bool #( pointer pointer size pointer pointer pointer ) )
+	     #( wasmtime_component_type_export_count size #( pointer pointer ) )
+	     #( wasmtime_component_type_export_nth bool #( pointer pointer size pointer pointer pointer ) ) )
+]
+
+{ #category : 'private' }
+WasmFunctionDeclarations class >> componentTypeFunctions [
+
+	^ #( #( wasmtime_component_extern_type void #( pointer pointer ) ) #( wasmtime_component_extern_delete
+	        void #( pointer ) ) #( wasmtime_component_item_delete void #( pointer ) )
+	     #( wasmtime_component_instance_type_export_count size #( pointer pointer ) )
+	     #( wasmtime_component_instance_type_export_nth bool #( pointer pointer size pointer pointer pointer ) )
+	     #( wasmtime_component_func_type_param_count size #( pointer ) )
+	     #( wasmtime_component_func_type_param_nth bool #( pointer size pointer pointer pointer ) )
+	     #( wasmtime_component_func_type_result bool #( pointer pointer ) )
+	     #( wasmtime_component_list_type_element void #( pointer pointer ) )
+	     #( wasmtime_component_record_type_field_count size #( pointer ) )
+	     #( wasmtime_component_record_type_field_nth bool #( pointer size pointer pointer pointer ) )
+	     #( wasmtime_component_tuple_type_types_count size #( pointer ) )
+	     #( wasmtime_component_tuple_type_types_nth bool #( pointer size pointer ) )
+	     #( wasmtime_component_variant_type_case_count size #( pointer ) )
+	     #( wasmtime_component_variant_type_case_nth bool #( pointer size pointer pointer pointer pointer ) )
+	     #( wasmtime_component_enum_type_names_count size #( pointer ) )
+	     #( wasmtime_component_enum_type_names_nth bool #( pointer size pointer pointer ) )
+	     #( wasmtime_component_flags_type_names_count size #( pointer ) )
+	     #( wasmtime_component_flags_type_names_nth bool #( pointer size pointer pointer ) )
+	     #( wasmtime_component_option_type_ty void #( pointer pointer ) )
+	     #( wasmtime_component_result_type_ok bool #( pointer pointer ) )
+	     #( wasmtime_component_result_type_err bool #( pointer pointer ) )
+	     #( wasmtime_component_map_type_key void #( pointer pointer ) )
+	     #( wasmtime_component_map_type_value void #( pointer pointer ) )
+	     #( wasmtime_component_valtype_delete void #( pointer ) ) #( wasmtime_component_resource_type_clone
+	        pointer #( pointer ) ) #( wasmtime_component_resource_type_equal bool #( pointer pointer ) )
+	     #( wasmtime_component_resource_type_delete void #( pointer ) )
+	     #( wasmtime_component_resource_type_new_host pointer #( uint32 ) ) )
+]
+
+{ #category : 'private' }
+WasmFunctionDeclarations class >> componentValueFunctions [
+
+	^ #( #( wasmtime_component_val_new pointer #( pointer ) ) #( wasmtime_component_val_delete void #( pointer ) )
+	     #( wasmtime_component_vallist_new_uninit void #( pointer size ) )
+	     #( wasmtime_component_valrecord_new_uninit void #( pointer size ) )
+	     #( wasmtime_component_valtuple_new_uninit void #( pointer size ) )
+	     #( wasmtime_component_valflags_new_uninit void #( pointer size ) )
+	     #( wasmtime_component_valmap_new_uninit void #( pointer size ) )
+	     #( wasmtime_component_resource_any_delete void #( pointer ) ) #( wasmtime_component_resource_any_to_host
+	        error #( pointer pointer pointer ) ) #( wasmtime_component_resource_host_to_any error #( pointer pointer pointer ) )
+	     #( wasmtime_component_resource_host_new pointer #( bool uint32 uint32 ) )
+	     #( wasmtime_component_resource_host_rep uint32 #( pointer ) ) #( wasmtime_component_resource_host_type
+	        uint32 #( pointer ) ) #( wasmtime_component_resource_host_delete void #( pointer ) ) )
+]
+
+{ #category : 'private' }
 WasmFunctionDeclarations class >> configurationFunctions [
 
 	^ #( #( wasm_config_new pointer #(  ) ) #( wasm_config_delete void #( pointer ) ) #( wasm_engine_new_with_config
 	        pointer #( pointer ) ) #( wasm_engine_delete void #( pointer ) ) #( wasmtime_config_signals_based_traps_set
-	        void #( pointer bool ) ) #( wasmtime_config_consume_fuel_set void #( pointer bool ) )
-	     #( wasmtime_config_max_wasm_stack_set void #( pointer size ) )
-	     #( wasmtime_config_async_stack_size_set void #( pointer size ) )
+	        void #( pointer bool ) ) #( wasmtime_config_concurrency_support_set void #( pointer bool ) )
+	     #( wasmtime_config_consume_fuel_set void #( pointer bool ) ) #( wasmtime_config_max_wasm_stack_set
+	        void #( pointer size ) ) #( wasmtime_config_async_stack_size_set void #( pointer size ) )
 	     #( wasmtime_config_parallel_compilation_set void #( pointer bool ) )
 	     #( wasmtime_config_cranelift_opt_level_set void #( pointer uint8 ) )
 	     #( wasmtime_config_wasm_tail_call_set void #( pointer bool ) )

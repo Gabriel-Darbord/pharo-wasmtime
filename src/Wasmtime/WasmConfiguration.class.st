@@ -38,6 +38,7 @@ WasmConfiguration class >> features [
 
 	^ {
 		  (#bulkMemory -> #wasmtime_config_wasm_bulk_memory_set).
+
 		  (#customPageSizes -> #wasmtime_config_wasm_custom_page_sizes_set).
 		  (#exceptions -> #wasmtime_config_wasm_exceptions_set).
 		  (#functionReferences -> #wasmtime_config_wasm_function_references_set).
@@ -128,10 +129,15 @@ WasmConfiguration >> isOptimized: aBoolean [
 
 { #category : 'converting' }
 WasmConfiguration >> newNativeFrom: aLibrary [
-	"A new wasm_config_t. The engine takes it and frees it."
+	"A new wasm_config_t. The engine takes it and frees it. The asynchronous part of the component model stays off: the C API of Wasmtime ends the whole process when it meets one of its values."
 
 	| native |
 	native := aLibrary safeConfiguration.
+	self
+		set: #wasmtime_config_concurrency_support_set
+		of: native
+		to: 0
+		from: aLibrary.
 	self
 		set: #wasmtime_config_consume_fuel_set
 		of: native

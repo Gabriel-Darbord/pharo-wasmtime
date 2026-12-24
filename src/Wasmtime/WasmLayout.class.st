@@ -8,11 +8,21 @@ Example:
 	(WasmLayout classPool at: #ValueSize) >>> 32
 
 A name such as ValueSize is the size of a structure, here wasmtime_val_t. A name such as ValueContent is the place of a field in it. A Vector is any wasm_..._vec_t: how many there are, then their address. A Reference is a wasmtime_anyref_t, a wasmtime_externref_t or a wasmtime_exnref_t. A Continuation is a wasmtime_async_continuation_t.
+
+The names with Component are for components: a ComponentValue is a wasmtime_component_val_t, a ComponentType a wasmtime_component_valtype_t, and a ComponentItem a wasmtime_component_item_t. An Entry is what a record or a map holds in its vector.
 "
 Class {
 	#name : 'WasmLayout',
 	#superclass : 'SharedPool',
 	#classVars : [
+		'ComponentFunctionSize',
+		'ComponentInstanceSize',
+		'ComponentItemContent',
+		'ComponentItemSize',
+		'ComponentTypeContent',
+		'ComponentTypeSize',
+		'ComponentValueContent',
+		'ComponentValueSize',
 		'ContinuationEnvironment',
 		'ContinuationFinalizer',
 		'ExternContent',
@@ -22,14 +32,20 @@ Class {
 		'InstanceSize',
 		'LimitsMaximum',
 		'LimitsSize',
+		'MapEntrySize',
+		'MapEntryValue',
 		'MemorySize',
+		'RecordEntrySize',
+		'RecordEntryValue',
 		'ReferenceSize',
+		'ResultPayload',
 		'TableSize',
 		'ValueContent',
 		'ValueSize',
 		'ValueTypeHeapKind',
 		'ValueTypeNullable',
 		'ValueTypeSize',
+		'VariantPayload',
 		'VectorData',
 		'VectorSize'
 	],
@@ -40,6 +56,33 @@ Class {
 
 { #category : 'class initialization' }
 WasmLayout class >> initialize [
+
+	self
+		initializeCore;
+		initializeComponents
+]
+
+{ #category : 'class initialization' }
+WasmLayout class >> initializeComponents [
+
+	ComponentValueSize := 32.
+	ComponentValueContent := 8.
+	ComponentTypeSize := 16.
+	ComponentTypeContent := 8.
+	ComponentItemSize := 24.
+	ComponentItemContent := 8.
+	ComponentFunctionSize := 32.
+	ComponentInstanceSize := 16.
+	RecordEntrySize := 48.
+	RecordEntryValue := 16.
+	MapEntrySize := 64.
+	MapEntryValue := 32.
+	VariantPayload := 16.
+	ResultPayload := 8
+]
+
+{ #category : 'class initialization' }
+WasmLayout class >> initializeCore [
 
 	ValueSize := 32.
 	ValueContent := 8.
