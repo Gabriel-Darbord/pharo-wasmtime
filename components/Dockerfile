@@ -32,11 +32,14 @@ RUN set -e; \
 ENV PATH="/opt/tools:/opt/bindgen:$PATH" CARGO_TARGET_DIR=/target \
     RUSTFLAGS="--remap-path-prefix=/usr/local/cargo=cargo --remap-path-prefix=/work=components"
 COPY markdown markdown
+COPY printer printer
 COPY probe probe
 COPY qr-code qr-code
 RUN mkdir /out \
  && cargo build --locked --release --target wasm32-unknown-unknown --manifest-path markdown/Cargo.toml \
  && wasm-tools component new /target/wasm32-unknown-unknown/release/markdown.wasm --output /out/markdown.wasm \
+ && cargo build --locked --release --target wasm32-unknown-unknown --manifest-path printer/Cargo.toml \
+ && wasm-tools component new /target/wasm32-unknown-unknown/release/printer.wasm --output /out/printer.wasm \
  && cargo build --locked --release --target wasm32-wasip2 --manifest-path probe/Cargo.toml \
  && cp /target/wasm32-wasip2/release/probe.wasm /out/probe.wasm
 RUN wit-bindgen c --out-dir made qr-code/wit \

@@ -5,10 +5,10 @@
 | [pulldown-cmark](https://github.com/pulldown-cmark/pulldown-cmark), pulldown-cmark-escape | 0.13.6, 0.11.0 | `markdown.wasm` | MIT | Copyright 2015 Google Inc. |
 | [unicase](https://github.com/seanmonstar/unicase) | 2.10.0 | `markdown.wasm` | MIT or Apache-2.0 | Copyright (c) 2014-2026 Sean McArthur |
 | [memchr](https://github.com/BurntSushi/memchr) | 2.8.4 | `markdown.wasm` | MIT or Unlicense | Copyright (c) 2015 Andrew Gallant |
-| [bitflags](https://github.com/bitflags/bitflags) | 2.13.2 | `markdown.wasm`, `probe.wasm` | MIT or Apache-2.0 | Copyright (c) 2014 The Rust Project Developers |
-| [wit-bindgen](https://github.com/bytecodealliance/wit-bindgen) | 0.64.1 | all three | MIT, Apache-2.0, or Apache-2.0 with LLVM exception | the authors of wit-bindgen |
+| [bitflags](https://github.com/bitflags/bitflags) | 2.13.2 | `markdown.wasm`, `probe.wasm`, `printer.wasm` | MIT or Apache-2.0 | Copyright (c) 2014 The Rust Project Developers |
+| [wit-bindgen](https://github.com/bytecodealliance/wit-bindgen) | 0.64.1 | all four | MIT, Apache-2.0, or Apache-2.0 with LLVM exception | the authors of wit-bindgen |
 | [wasip2](https://github.com/bytecodealliance/wasi-rs) | 2.0.2 | `probe.wasm` | MIT, Apache-2.0, or Apache-2.0 with LLVM exception | the authors of wasi-rs |
-| the [standard library of Rust](https://github.com/rust-lang/rust) | 1.96.0 | `markdown.wasm`, `probe.wasm` | MIT or Apache-2.0 | Copyright (c) The Rust Project Contributors |
+| the [standard library of Rust](https://github.com/rust-lang/rust) | 1.96.0 | `markdown.wasm`, `probe.wasm`, `printer.wasm` | MIT or Apache-2.0 | Copyright (c) The Rust Project Contributors |
 | [qrcodegen](https://github.com/nayuki/QR-Code-generator) | 1.8.0 | `qr-code.wasm` | MIT | Copyright (c) Project Nayuki |
 | [wasi-libc](https://github.com/WebAssembly/wasi-libc) | of wasi-sdk 35 and of Rust 1.96.0 | `qr-code.wasm`, `probe.wasm` | MIT, Apache-2.0, or Apache-2.0 with LLVM exception | the authors of wasi-libc |
 | musl, in wasi-libc | | the same | MIT | Copyright © 2005-2020 Rich Felker, et al. |

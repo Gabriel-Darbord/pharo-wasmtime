@@ -67,7 +67,9 @@ WasmModule fromText: '(module)' engine: engine.
 
 - `isOptimized: false` compiles faster, and the code is slower.
 - `disable:` and `enable:` take a proposal of WebAssembly, see
-  `WasmConfiguration class >> features`. The others stay as Wasmtime has them.
+  `WasmConfiguration class >> features`. The others stay as Wasmtime has them. Four of
+  them are for components: `#componentMaps` is on, and `#componentAccessors`,
+  `#componentCanonicalNames` and `#componentImplements` are off.
 - `isMetered: false` gives faster code that **nothing can stop**: see
   [Limits](limits.md).
 

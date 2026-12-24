@@ -90,6 +90,13 @@ WasmWitType >> definitionNamed: aName from: aGivenInterface for: aLinker [
 	^ nil
 ]
 
+{ #category : 'running' }
+WasmWitType >> externNamed: aName in: anInterface [
+	"A type is only a name in an instance, see WasmWitItem>>#isValue."
+
+	^ nil
+]
+
 { #category : 'comparing' }
 WasmWitType >> hash [
 

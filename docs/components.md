@@ -205,3 +205,37 @@ and it takes little time, since the code is compiled already.
 The destructors of its own resources do not run any more then. They are only memory
 of the instance, and go with it. The objects of Pharo that it had are dropped, each
 once.
+
+## Components written in Python or JavaScript
+
+[componentize-py](https://github.com/bytecodealliance/componentize-py) and
+[jco](https://github.com/bytecodealliance/jco) make a component from a script and an
+interface in WIT:
+
+```wit
+package demo:words;
+
+interface counting {
+    record word { text: string, times: u32 }
+    count: func(text: string) -> list<word>;
+}
+
+world words {
+    export counting;
+}
+```
+
+The component holds the whole interpreter of the language, 10 to 20 MB. The interpreter
+imports WASI, also when the script does not use it. So give an empty program: it has no
+files, no arguments and no environment. A folder or an input for the script goes there too.
+
+```smalltalk
+instance := (WasmComponent fromFile: '/path/to/words.wasm')
+	instantiateWith: [ :given | given addProgram: WasmProgram new ].
+(instance at: 'demo:words/counting' at: 'count') value: 'the cat and the dog'.
+```
+
+The answer is an array of dictionaries, with the keys `#text` and `#times`. To compile
+such a component takes some seconds: keep the [compiled code](#look-at-it). A component
+that imports `wasi:http` signals a `WasmLinkError`. For `jco componentize`, the options
+`--disable http fetch-event` leave it out.

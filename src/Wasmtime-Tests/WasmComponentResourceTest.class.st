@@ -261,6 +261,7 @@ WasmComponentResourceTest >> testThingComesBack [
 WasmComponentResourceTest >> testThingInAnInterface [
 	"The function that drops it finds the way into the interface."
 
+	| things thing |
 	instance := (WasmComponent fromText: '(component
 	(type $r (resource (rep i32)))
 	(core func $new (canon resource.new $r))
@@ -280,12 +281,11 @@ WasmComponentResourceTest >> testThingInAnInterface [
 		(export "[method]thing.read" (func $read) (func (param "self" (borrow $y)) (result u32))))
 	(instance $i (instantiate $inner (with "thing" (type $r)) (with "make" (func $make)) (with "read" (func $read))))
 	(export "my:app/things@0.1.0" (instance $i)))') instantiate.
-	[ :things |
-		| thing |
-		thing := (things at: 'thing') value: 9.
-		self assert: (thing at: 'read') value equals: 9.
-		thing close.
-		self deny: thing isOpen ] value: (instance at: 'my:app/things')
+	things := instance at: 'my:app/things'.
+	thing := (things at: 'thing') value: 9.
+	self assert: (thing at: 'read') value equals: 9.
+	thing close.
+	self deny: thing isOpen
 ]
 
 { #category : 'tests - of the component' }

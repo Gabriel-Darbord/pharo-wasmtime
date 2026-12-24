@@ -1,6 +1,8 @@
 # Limits
 
-The limits belong to a store. They hold for all modules in it together.
+The limits belong to a store. They hold for all modules and components in it
+together. What this page says of a module is also true of a component, but for
+[one thing](#components).
 
 | Limit | Message to the store | At the beginning | Error |
 | --- | --- | --- | --- |
@@ -87,6 +89,36 @@ When it asks for more while it runs, WebAssembly says that the instruction
 
 The limit is for each memory, and each table. The number of memories and instances
 is limited too. The largest use of memory is the product of these.
+
+## Components
+
+After a limit, or any other error in the middle of a call, a module can be called
+again. A component cannot: Wasmtime does not let it run any more, and neither any
+other component of the same store. A call then signals a `WasmClosedError`. So give a
+component that you do not trust a store of its own, and make a new instance in a new
+store after an error:
+
+```smalltalk
+| component store |
+component := WasmComponent fromText: '(component
+	(core module $code (func (export "turn") (loop (br 0))))
+	(core instance $code (instantiate $code))
+	(func (export "turn") (canon lift (core func $code "turn"))))'.
+store := WasmStore new timeLimit: 100 milliSeconds; yourself.
+[ ((component instantiateIn: store) at: 'turn') value ]
+	on: WasmTimeLimitError
+	do: [ :error | 'stopped' ] "'stopped'"
+```
+
+Three limits are those of Wasmtime, and cannot be changed:
+
+- the values of one call have at most 128 MiB. More is a `WasmTrap` with the code
+  `#hostcallFuelExhausted`
+- a store has at most 100,000 resources of components at the same time
+- a program of WASI 0.2 writes its outputs to a temporary file, and `memoryLimit:`
+  does not bound it. The time limit does.
+
+## Compilation
 
 A module that is compiled uses memory and time that no limit bounds. See
 [The sandbox](sandbox.md).

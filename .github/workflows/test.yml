@@ -1,8 +1,9 @@
 name: Test
 
 # The checks on one version of Pharo, for the workflows that call it: the tests,
-# the WebAssembly test suite beside the command of Wasmtime, 100,000 calls that
-# trap, 10,000 modules, and a real save and restart of the image.
+# the WebAssembly test suites beside the command of Wasmtime, 100,000 calls that
+# trap, 10,000 modules, the resources and values of components, and a real save
+# and restart of the image.
 on:
   workflow_call:
     inputs:
@@ -22,7 +23,7 @@ jobs:
   test:
     name: Test
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     continue-on-error: ${{ inputs.optional }}
     env:
       # The tests download the library and the published programs. The code
@@ -49,12 +50,12 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         timeout-minutes: 15
-      - name: Run the WebAssembly test suite
+      - name: Run the WebAssembly test suites
         run: scripts/run_suite.sh "$SMALLTALK_CI_VM" "$SMALLTALK_CI_IMAGE" "$WASMTIME_COMMAND"
         timeout-minutes: 10
-      - name: Trap 100,000 times, then make and drop 10,000 modules
-        run: scripts/check_image.sh "$SMALLTALK_CI_VM" "$SMALLTALK_CI_IMAGE"
-        timeout-minutes: 10
+      - name: Trap 100,000 times, then make and drop modules, resources and values
+        run: scripts/check_image.sh "$SMALLTALK_CI_VM" "$SMALLTALK_CI_IMAGE" "$WASMTIME_COMMAND"
+        timeout-minutes: 25
       - name: Save the image with running calls, and start it again
         run: scripts/check_restart.sh "$SMALLTALK_CI_VM" "$SMALLTALK_CI_IMAGE"
         timeout-minutes: 5

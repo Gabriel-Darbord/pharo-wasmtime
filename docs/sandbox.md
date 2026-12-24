@@ -78,7 +78,9 @@ Wasmtime checks each one. A module has the same table, without the lines about o
 
 ## Tested with
 
-The [WebAssembly test suite](test-suite.md) checks that modules do what the
-standard says. `scripts/check_image.sh` makes 100,000 calls that trap, mixed with
-errors of Pharo, garbage collections, sockets and timers, and 10,000 modules that
-are made and dropped. [Development](development.md) says where this was run.
+The [WebAssembly test suites](test-suite.md) check that modules and components do what
+the standard says. `WasmComponentProgramTest` runs a program that tries each thing of
+WASI 0.2, without it and with it. `scripts/check_image.sh` makes 100,000 calls that
+trap, mixed with errors of Pharo, garbage collections, sockets and timers, 10,000
+modules that are made and dropped, 100,000 resources of components for each way to drop
+them, and 20,000 random values that go to a component and back. [Development](development.md) says where this was run.

@@ -46,10 +46,10 @@ WasmComponentInterface class >> in: anInstance items: aDictionary path: someName
 WasmComponentInterface >> at: aName [
 
 	^ self at: aName ifAbsent: [
-			  WasmArgumentError signal: ('{1} exports nothing named {2}. It exports: {3}.' format: {
+			  WasmArgumentError signal: ('{1} exports no function, resource or interface named {2}. It exports: {3}.' format: {
 						   (path ifEmpty: [ 'This component' ] ifNotEmpty: [ path last ]).
 						   aName.
-						   (', ' join: self names) }) ]
+						   (self names ifEmpty: [ 'none' ] ifNotEmpty: [ :names | ', ' join: names ]) }) ]
 ]
 
 { #category : 'accessing' }

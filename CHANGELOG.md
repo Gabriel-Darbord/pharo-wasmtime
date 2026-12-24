@@ -39,3 +39,5 @@
 - Show modules, components, instances, memories and runs of programs in the inspector.
 - Run the WebAssembly test suite, and the test suites for components of WebAssembly and of
   Wasmtime. Compare the results with the command `wasmtime`.
+- Compare random values of each type of WIT with the command `wasmtime`, and count the
+  resources that are made and dropped.
