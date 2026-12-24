@@ -37,6 +37,13 @@ WasmSuite class >> acceptedTexts [
 	^ #( 'imports.wast:744' 'imports.wast:748' 'imports.wast:752' 'utf8-invalid-encoding.wast:211' )
 ]
 
+{ #category : 'accessing' }
+WasmSuite class >> address [
+	"The repository that has the files."
+
+	^ 'https://github.com/WebAssembly/testsuite.git'
+]
+
 { #category : 'running' }
 WasmSuite class >> checkFolder: aFolder command: aCommand [
 	"Run the scripts of a folder, and compare with the command wasmtime when there is one. Answer the report. An unexpected result is an error, so that a script of the shell sees it."
@@ -57,6 +64,10 @@ WasmSuite class >> commandFeatures [
 
 	^ {
 		  (#bulkMemory -> 'bulk-memory').
+		  (#componentAccessors -> 'component-model-accessors').
+		  (#componentCanonicalNames -> 'component-model-canonical-names').
+		  (#componentImplements -> 'component-model-implements').
+		  (#componentMaps -> 'component-model-map').
 		  (#customPageSizes -> 'custom-page-sizes').
 		  (#exceptions -> 'exceptions').
 		  (#functionReferences -> 'function-references').
@@ -81,6 +92,23 @@ WasmSuite class >> commit [
 ]
 
 { #category : 'accessing' }
+WasmSuite class >> folder [
+	"Where the files are in the repository."
+
+	^ '.'
+]
+
+{ #category : 'accessing' }
+WasmSuite class >> source [
+	"The repository, the commit and the folder, for scripts/run_suite.sh."
+
+	^ ' ' join: {
+			  self address.
+			  self commit.
+			  self folder }
+]
+
+{ #category : 'accessing' }
 WasmSuite >> assertionCount [
 
 	^ scripts sumNumbers: [ :each | each assertionCount ]
@@ -88,12 +116,28 @@ WasmSuite >> assertionCount [
 
 { #category : 'comparing' }
 WasmSuite >> commandOptions [
-	"The settings of my engine, for the command wasmtime. It counts instructions and finds traps without signals, as this library always does. The words of its own errors are not those of the suite, so it ignores them as I do."
+	"The settings of my engine, for the command wasmtime."
+
+	^ self commandOptionsWith: (disabledFeatures collect: [ :each | each -> false ])
+]
+
+{ #category : 'comparing' }
+WasmSuite >> commandOptionsFor: aFile [
+
+	^ self commandOptions
+]
+
+{ #category : 'comparing' }
+WasmSuite >> commandOptionsWith: someFeatures [
+	"The command counts instructions and finds traps without signals, as this library always does. The words of its own errors are not those of the suite, so it ignores them."
 
 	^ String streamContents: [ :stream |
 			  stream << '--ignore-error-messages -O signals-based-traps=n -W fuel=18446744073709551615 -W max-wasm-stack='
 			  << WasmConfiguration new stackSize asString.
-			  disabledFeatures do: [ :each | stream << ' -W ' << (self class commandFeatures at: each) << '=n' ] ]
+			  someFeatures do: [ :each |
+					  stream << ' -W ' << (self class commandFeatures at: each key) << (each value
+						   ifTrue: [ '=y' ]
+						   ifFalse: [ '=n' ]) ] ]
 ]
 
 { #category : 'comparing' }
@@ -102,11 +146,12 @@ WasmSuite >> compareWith: aCommand in: aFolder [
 
 	^ scripts
 		  reject: [ :each |
-				  | line |
+				  | file line |
+				  file := aFolder asFileReference resolve: each name.
 				  line := '''{1}'' wast {2} ''{3}'' > /dev/null 2>&1' format: {
 						          aCommand.
-						          self commandOptions.
-						          (aFolder asFileReference / each name) fullName }.
+						          (self commandOptionsFor: file).
+						          file fullName }.
 				  (LibC runCommand: line) isZero = each isPassed ]
 		  thenCollect: [ :each | each name ]
 ]
@@ -123,6 +168,12 @@ WasmSuite >> engine [
 
 	^ engine ifNil: [
 		  engine := WasmEngine configuredWith: [ :configuration | disabledFeatures do: [ :each | configuration disable: each ] ] ]
+]
+
+{ #category : 'running' }
+WasmSuite >> engineFor: aFile [
+
+	^ self engine
 ]
 
 { #category : 'accessing' }
@@ -155,10 +206,9 @@ WasmSuite >> isPassed [
 
 { #category : 'testing' }
 WasmSuite >> isSameAs: aCommand in: aFolder [
-	"Whether the command wasmtime passes and fails the same scripts. Those with an accepted text are left out: WasmSuite class>>#acceptedTexts says why."
+	"Whether the command wasmtime passes and fails the same scripts, but for those that are known to differ."
 
-	^ (self compareWith: aCommand in: aFolder) allSatisfy: [ :name |
-		  self knownFailures anySatisfy: [ :each | each beginsWith: name , ':' ] ]
+	^ (self compareWith: aCommand in: aFolder) allSatisfy: [ :each | self mayDiffer: each ]
 ]
 
 { #category : 'accessing' }
@@ -166,6 +216,19 @@ WasmSuite >> knownFailures [
 	"Those of WasmSuite class>>#acceptedTexts that are in one of my scripts."
 
 	^ self class acceptedTexts select: [ :each | scripts anySatisfy: [ :script | each beginsWith: script name , ':' ] ]
+]
+
+{ #category : 'testing' }
+WasmSuite >> mayDiffer: aScriptName [
+	"A script with an accepted text: WasmSuite class>>#acceptedTexts says why."
+
+	^ self knownFailures anySatisfy: [ :each | each beginsWith: aScriptName , ':' ]
+]
+
+{ #category : 'running' }
+WasmSuite >> nameOf: aFile [
+
+	^ aFile basename
 ]
 
 { #category : 'accessing' }
@@ -202,9 +265,11 @@ WasmSuite >> runFile: aFile [
 	| folder script |
 	folder := (FileLocator temp / ('wasm-suite-' , UUID new asString)) asFileReference ensureCreateDirectory.
 	[
-		script := WasmScript fromFile: aFile in: folder.
-		script engine: self engine.
-		script run ] ensure: [ folder deleteAll ].
+		script := self scriptClass fromFile: aFile in: folder.
+		script
+			name: (self nameOf: aFile);
+			engine: (self engineFor: aFile);
+			run ] ensure: [ folder deleteAll ].
 	scripts add: script.
 	^ script
 ]
@@ -213,6 +278,12 @@ WasmSuite >> runFile: aFile [
 WasmSuite >> runFilesIn: aFolder [
 
 	(self filesIn: aFolder) do: [ :each | self runFile: each ]
+]
+
+{ #category : 'running' }
+WasmSuite >> scriptClass [
+
+	^ WasmScript
 ]
 
 { #category : 'accessing' }

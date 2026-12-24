@@ -15,7 +15,7 @@ Instance variables:
 - bytes: the component
 - position: the place of the next byte to read
 - counts: how many definitions of each sort there are
-- exports: the number of each export, by name
+- exports: the sort and the number of each export, by name
 - output: the stream for what I add
 "
 Class {
@@ -62,7 +62,8 @@ WasmComponentBinary >> addDropsFor: somePaths [
 	^ ByteArray streamContents: [ :stream |
 			  stream nextPutAll: bytes.
 			  output := stream.
-			  somePaths withIndexDo: [ :path :index | self writeDropOf: path named: (self class dropNameFor: index) ] ]
+			  (somePaths select: [ :each | self isReachable: each ]) withIndexDo: [ :path :index |
+				  self writeDropOf: path named: (self class dropNameFor: index) ] ]
 ]
 
 { #category : 'initialization' }
@@ -84,6 +85,15 @@ WasmComponentBinary >> definitionsDo: aBlock [
 	"A section begins with the number of its definitions, and other lists do the same. The block reads one of them."
 
 	self readNumber timesRepeat: aBlock
+]
+
+{ #category : 'testing' }
+WasmComponentBinary >> isReachable: aPath [
+	"A component can also export only the type of an instance, without an instance. C shows both in the same way. The resources in such a type do not exist."
+
+	^ (exports at: aPath first) key = (aPath size = 1
+		   ifTrue: [ #type ]
+		   ifFalse: [ #instance ])
 ]
 
 { #category : 'reading' }
@@ -133,12 +143,13 @@ WasmComponentBinary >> readCanonicalFunction [
 WasmComponentBinary >> readExport [
 	"An export has a new index, which everything after it can use."
 
-	| name sort |
+	| name sort index |
 	name := self readExternalName.
 	sort := self readSort.
-	self readNumber.
+	index := self readNumber.
 	self readByte = 1 ifTrue: [ self readExternalType ].
-	exports at: name put: (self count: sort times: 1)
+	exports at: name put: sort -> (self count: sort times: 1).
+	^ sort -> index
 ]
 
 { #category : 'reading' }
@@ -164,7 +175,7 @@ WasmComponentBinary >> readExternalType [
 	(number = 0 or: [ number = 2 ]) ifTrue: [ self readByte ].
 	(number = 3 and: [ self readByte = 1 ]) ifTrue: [ ^ #type ].
 	self readNumber.
-	^ { nil. #function. nil. #type. nil. #instance } at: number + 1
+	^ { #module. #function. nil. #type. nil. #instance } at: number + 1
 ]
 
 { #category : 'reading' }
@@ -205,7 +216,7 @@ WasmComponentBinary >> readOptions [
 ]
 
 { #category : 'reading' }
-WasmComponentBinary >> readSection: aNumber [
+WasmComponentBinary >> readSection: aNumber size: aSize [
 
 	aNumber = 5 ifTrue: [ ^ self count: #instance times: self readNumber ].
 	aNumber = 6 ifTrue: [ ^ self definitionsDo: [ self readAlias ] ].
@@ -227,17 +238,20 @@ WasmComponentBinary >> readSections [
 			kind := self readByte.
 			size := self readNumber.
 			next := position + size.
-			self readSection: kind.
+			self readSection: kind size: size.
 			position := next ]
 ]
 
 { #category : 'reading' }
 WasmComponentBinary >> readSort [
-	"What an alias or an export is about, or nil for what I do not need."
+	"What an alias or an export is about, or nil for what nobody needs. After 0 comes the sort of something of a module."
 
 	| number |
 	number := self readByte.
-	number = 0 ifTrue: [ ^ self readByte = 0 ifTrue: [ #coreFunction ] ].
+	number = 0 ifTrue: [
+			number := self readByte.
+			number = 0 ifTrue: [ ^ #coreFunction ].
+			^ number = 16r11 ifTrue: [ #module ] ].
 	^ { #function. nil. #type. nil. #instance } at: number
 ]
 
@@ -346,7 +360,7 @@ WasmComponentBinary >> writeTypeOf: aPath [
 	"The index of the resource."
 
 	| instance |
-	instance := exports at: aPath first.
+	instance := (exports at: aPath first) value.
 	aPath size = 1 ifTrue: [ ^ instance ].
 	aPath allButFirst allButLastDo: [ :name |
 			instance := self

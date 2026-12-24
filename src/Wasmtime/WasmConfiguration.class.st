@@ -34,11 +34,14 @@ Class {
 
 { #category : 'accessing' }
 WasmConfiguration class >> features [
-	"The proposals of WebAssembly that can be chosen, and the function of C for each."
+	"The proposals of WebAssembly that can be chosen, and the function of C for each. Those whose name begins with component are for components only."
 
 	^ {
 		  (#bulkMemory -> #wasmtime_config_wasm_bulk_memory_set).
-
+		  (#componentAccessors -> #wasmtime_config_wasm_component_model_accessors_set).
+		  (#componentCanonicalNames -> #wasmtime_config_wasm_component_model_canonical_names_set).
+		  (#componentImplements -> #wasmtime_config_wasm_component_model_implements_set).
+		  (#componentMaps -> #wasmtime_config_wasm_component_model_map_set).
 		  (#customPageSizes -> #wasmtime_config_wasm_custom_page_sizes_set).
 		  (#exceptions -> #wasmtime_config_wasm_exceptions_set).
 		  (#functionReferences -> #wasmtime_config_wasm_function_references_set).

@@ -144,6 +144,17 @@ WasmComponentTest >> testModuleIsNoComponent [
 ]
 
 { #category : 'tests' }
+WasmComponentTest >> testResourceOfATypeOnly [
+	"A component can export the type of an instance, and no instance. Its resources do not exist."
+
+	| component |
+	component := WasmComponent fromText:
+		             '(component (type $r (resource (rep i32))) (export "real" (type $r)) (type (export "x") (instance (type $t (instance (export "r" (type (sub resource))))) (export "t" (instance (type $t))))))'.
+	self assert: component exports keys asArray equals: #( 'real' 'x' ).
+	self assert: component instantiate names asArray equals: #( 'real' 'x' )
+]
+
+{ #category : 'tests' }
 WasmComponentTest >> testResourceOfAnotherInterface [
 	"A resource has one identity in the whole component."
 

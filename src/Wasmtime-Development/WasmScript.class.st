@@ -144,7 +144,7 @@ WasmScript >> assertReturn: aDictionary [
 
 	| results expected |
 	results := self act: aDictionary.
-	expected := (aDictionary at: 'expected') collect: [ :each | WasmScriptValue from: each ].
+	expected := (aDictionary at: 'expected') collect: [ :each | self expectedFrom: each ].
 	(results size = expected size and: [
 		 (1 to: results size) allSatisfy: [ :index | (expected at: index) matches: (results at: index) in: self ] ]) ifFalse: [
 			self fail: ('expected {1}, got {2}' format: {
@@ -231,6 +231,12 @@ WasmScript >> engine: anEngine [
 	engine := anEngine
 ]
 
+{ #category : 'private' }
+WasmScript >> expectedFrom: aDictionary [
+
+	^ WasmScriptValue from: aDictionary
+]
+
 { #category : 'modules' }
 WasmScript >> externFor: anImport [
 
@@ -293,6 +299,12 @@ WasmScript >> name [
 	^ name
 ]
 
+{ #category : 'accessing' }
+WasmScript >> name: aString [
+
+	name := aString
+]
+
 { #category : 'initialization' }
 WasmScript >> name: aString commands: aCollection in: aFolder [
 
@@ -309,7 +321,13 @@ WasmScript >> newModule: aDictionary [
 	file := folder / (aDictionary at: 'binary_filename' ifAbsent: [ aDictionary at: 'filename' ]).
 	bytes := file binaryReadStreamDo: [ :stream | stream upToEnd ].
 	file extension = 'wat' ifTrue: [ bytes := WasmModule bytesFromEncodedText: bytes library: self engine library ].
-	^ WasmModule fromBytes: bytes engine: self engine
+	^ self newModuleFromBytes: bytes
+]
+
+{ #category : 'modules' }
+WasmScript >> newModuleFromBytes: aByteArray [
+
+	^ WasmModule fromBytes: aByteArray engine: self engine
 ]
 
 { #category : 'private' }
@@ -344,16 +362,22 @@ WasmScript >> newSpectest [
 ]
 
 { #category : 'private' }
-WasmScript >> prepareStore [
+WasmScript >> newStore [
 	"Some scripts make more than a hundred instances, so the store gets higher limits than by default."
 
-	store := WasmStore on: self engine.
-	store
-		instanceCountLimit: 10000;
-		tableCountLimit: 10000;
-		memoryCountLimit: 10000;
-		memoryLimit: 2 ** 40;
-		tableLimit: 2 ** 40.
+	^ (WasmStore on: self engine)
+		  instanceCountLimit: 10000;
+		  tableCountLimit: 10000;
+		  memoryCountLimit: 10000;
+		  memoryLimit: 2 ** 40;
+		  tableLimit: 2 ** 40;
+		  yourself
+]
+
+{ #category : 'private' }
+WasmScript >> prepareStore [
+
+	store := self newStore.
 	converter := nil.
 	current := nil.
 	spectest := self newSpectest

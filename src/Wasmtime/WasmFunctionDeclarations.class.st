@@ -163,7 +163,11 @@ WasmFunctionDeclarations class >> configurationFunctions [
 	     #( wasmtime_config_wasm_memory64_set void #( pointer bool ) ) #( wasmtime_config_wasm_wide_arithmetic_set
 	        void #( pointer bool ) ) #( wasmtime_config_wasm_exceptions_set void #( pointer bool ) )
 	     #( wasmtime_config_wasm_custom_page_sizes_set void #( pointer bool ) )
-	     #( wasmtime_config_wasm_threads_set void #( pointer bool ) ) )
+	     #( wasmtime_config_wasm_threads_set void #( pointer bool ) )
+	     #( wasmtime_config_wasm_component_model_accessors_set void #( pointer bool ) )
+	     #( wasmtime_config_wasm_component_model_canonical_names_set void #( pointer bool ) )
+	     #( wasmtime_config_wasm_component_model_implements_set void #( pointer bool ) )
+	     #( wasmtime_config_wasm_component_model_map_set void #( pointer bool ) ) )
 ]
 
 { #category : 'converting' }
