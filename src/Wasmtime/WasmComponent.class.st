@@ -189,6 +189,29 @@ WasmComponent >> readTypes [
 	self takeDrops
 ]
 
+{ #category : 'running' }
+WasmComponent >> run: aProgram [
+	"Run me as a WASI program, from its beginning to its end. The WasmProgram says what I get. Answer the WasmProgramRun, with what I wrote and the status that I ended with. A WasmTrap is signalled as always."
+
+	^ self run: aProgram in: (WasmStore on: engine)
+]
+
+{ #category : 'running' }
+WasmComponent >> run: aProgram in: aStore [
+	"The store gives the limits. It must be a new one: a program runs once in a store."
+
+	| given run |
+	given := WasmComponentImports in: aStore.
+	run := given addProgram: aProgram.
+	[
+		run runDuring: [
+				(((given instantiate: self)
+					  at: 'wasi:cli/run'
+					  ifAbsent: [ WasmArgumentError signal: 'This component is no WASI program: it exports no wasi:cli/run.' ]) at: 'run') value ] ]
+		ensure: [ run close ].
+	^ run
+]
+
 { #category : 'private' }
 WasmComponent >> takeDrops [
 	"The functions that WasmComponentBinary added are no part of what I offer. Each resource knows its own."

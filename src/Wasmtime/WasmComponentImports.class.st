@@ -44,6 +44,16 @@ WasmComponentImports class >> in: aStore [
 		  yourself
 ]
 
+{ #category : 'programs' }
+WasmComponentImports >> addProgram: aProgram [
+	"Give the component WASI 0.2, with what the program says. Also a component that is no program can need it. Answer the WasmComponentRun, which collects what the component prints."
+
+	| run |
+	run := WasmComponentRun of: aProgram in: store.
+	usesSystem := true.
+	^ run
+]
+
 { #category : 'initialization' }
 WasmComponentImports >> initialize [
 

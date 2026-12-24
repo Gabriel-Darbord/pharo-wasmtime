@@ -565,10 +565,3 @@ WasmProgramTest >> waitInstructions: aNumber flags: someFlags [
 			  aNumber.
 			  someFlags }
 ]
-
-{ #category : 'support' }
-WasmProgramTest >> wideText [
-	"A text that takes more bytes than it has characters."
-
-	^ 'd' , (Character value: 233) asString , 'j' , (Character value: 224) asString
-]

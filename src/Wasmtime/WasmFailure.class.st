@@ -14,6 +14,7 @@ Example:
 Instance variables:
 - message: the text of Wasmtime
 - code: the number of the trap, or nil when it is not a trap
+- exitStatus: the number with which a component ended itself, or nil
 - frames: the WasmFrame of the module, the innermost first
 "
 Class {
@@ -22,7 +23,8 @@ Class {
 	#instVars : [
 		'message',
 		'code',
-		'frames'
+		'frames',
+		'exitStatus'
 	],
 	#pools : [
 		'WasmLayout'
@@ -72,9 +74,13 @@ WasmFailure >> asComponentErrorOr: anErrorClass [
 
 { #category : 'converting' }
 WasmFailure >> asErrorOr: anErrorClass [
-	"The exception for me. The class is for an error that is no trap."
+	"The exception for me. The class is for an error that is no trap and no end of a program."
 
 	code ifNotNil: [ ^ WasmTrap forCode: code frames: frames ].
+	exitStatus ifNotNil: [
+			^ WasmExit new
+				  status: exitStatus;
+				  yourself ].
 	^ anErrorClass new
 		  messageText: message;
 		  yourself
@@ -133,6 +139,10 @@ WasmFailure >> readError: anAddress from: aLibrary [
 			            aLibrary call: #wasmtime_error_message with: {
 					            anAddress.
 					            vector } ]) utf8Decoded.
+	aLibrary allocate: 8 during: [ :result |
+			(aLibrary test: #wasmtime_error_exit_status with: {
+					 anAddress.
+					 result }) ifTrue: [ exitStatus := result uint32AtOffset: 0 ] ].
 	frames := self framesFrom: aLibrary with: [ :vector |
 			          aLibrary call: #wasmtime_error_wasm_trace with: {
 					          anAddress.

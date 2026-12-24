@@ -8,10 +8,18 @@ Example:
 	| component |
 	component := WasmComponent fromText: '(component)'.
 	component instantiate names ""an empty array""
+
+Instance variables:
+- fuel: how much fuel the store had after the last slice
+- waitStart: when the component began to wait for the system, or nil when it computes
 "
 Class {
 	#name : 'WasmComponentCall',
 	#superclass : 'WasmCall',
+	#instVars : [
+		'fuel',
+		'waitStart'
+	],
 	#pools : [
 		'WasmLayout'
 	],
@@ -19,6 +27,22 @@ Class {
 	#package : 'Wasmtime',
 	#tag : 'Running'
 }
+
+{ #category : 'private' }
+WasmComponentCall >> advance [
+	"What my component printed goes to Pharo before a function of Pharo that it calls, and before my end."
+
+	| isOver |
+	isOver := super advance.
+	store programRun ifNil: [ ^ isOver ].
+	^ [
+		  store programRun copyOutput.
+		  isOver ]
+		  on: Error
+		  do: [ :error |
+				  outcome ifNil: [ outcome := error ].
+				  true ]
+]
 
 { #category : 'running' }
 WasmComponentCall >> evaluateBeside: aBlock [
@@ -64,6 +88,19 @@ WasmComponentCall >> outcomeFor: aFailure [
 	^ aFailure asComponentErrorOr: WasmError
 ]
 
+{ #category : 'private' }
+WasmComponentCall >> pause [
+	"Most files are there within one millisecond, so I ask again at once during this time. After that I wait longer and longer, up to 10 milliseconds, and the processor can rest."
+
+	| elapsed |
+	store programRun ifNil: [ ^ super pause ].
+	store programRun copyOutput.
+	waitStart ifNil: [ ^ super pause ].
+	elapsed := Time microsecondClockValue - waitStart.
+	elapsed < 1000 ifTrue: [ ^ super pause ].
+	self waitUntil: Time millisecondClockValue + (elapsed // 10000 + 1 min: 10)
+]
+
 { #category : 'running' }
 WasmComponentCall >> run [
 	"What the user wrote for the end of a resource is evaluated when I am over, whatever ended me."
@@ -75,6 +112,21 @@ WasmComponentCall >> run [
 				  checkUsable;
 				  closeAbandoned.
 			  [ super run ] ensure: [ components dropObjects ] ]
+]
+
+{ #category : 'private' }
+WasmComponentCall >> step [
+	"A component with a WasmProgram can wait: for a clock, or for a file that another thread of Wasmtime reads. It uses no fuel then, and this is how I notice it."
+
+	| isOver left |
+	isOver := super step.
+	store programRun ifNil: [ ^ isOver ].
+	left := store nativeFuel.
+	left = fuel
+		ifTrue: [ waitStart ifNil: [ waitStart := Time microsecondClockValue ] ]
+		ifFalse: [ waitStart := nil ].
+	fuel := left.
+	^ isOver
 ]
 
 { #category : 'accessing' }

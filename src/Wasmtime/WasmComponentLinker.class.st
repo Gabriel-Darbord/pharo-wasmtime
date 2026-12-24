@@ -169,7 +169,7 @@ WasmComponentLinker >> initialize [
 	missing := OrderedCollection new
 ]
 
-{ #category : 'instantiating' }
+{ #category : 'linking' }
 WasmComponentLinker >> instantiate [
 	"First I look for everything that the component needs. Only when nothing is missing, C gets it. The linker of C is made for this instance alone."
 

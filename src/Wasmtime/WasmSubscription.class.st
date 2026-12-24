@@ -1,7 +1,7 @@
 "
 I am one thing that a WASI program waits for with poll_oneoff: a time, or a file that is ready. A file is always ready here, because the input is known before the program begins.
 
-I am made by WasmProgramRun. Example:
+I am made by WasmModuleRun. Example:
 
 	WasmSubscription new readFrom: (ByteArray new: 48)
 

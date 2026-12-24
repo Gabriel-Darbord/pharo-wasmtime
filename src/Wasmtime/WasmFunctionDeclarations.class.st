@@ -197,7 +197,7 @@ WasmFunctionDeclarations class >> externFunctions [
 WasmFunctionDeclarations class >> failureFunctions [
 
 	^ #( #( wasmtime_error_message void #( pointer pointer ) ) #( wasmtime_error_delete void #( pointer ) )
-	     #( wasmtime_error_wasm_trace void #( pointer pointer ) ) #( wasm_trap_message void #( pointer pointer ) )
+	     #( wasmtime_error_exit_status bool #( pointer pointer ) ) #( wasmtime_error_wasm_trace void #( pointer pointer ) ) #( wasm_trap_message void #( pointer pointer ) )
 	     #( wasm_trap_delete void #( pointer ) ) #( wasm_trap_trace void #( pointer pointer ) )
 	     #( wasmtime_trap_code bool #( pointer pointer ) ) #( wasm_frame_vec_delete void #( pointer ) )
 	     #( wasm_frame_func_index uint32 #( pointer ) ) #( wasm_frame_func_offset size #( pointer ) )
@@ -283,6 +283,6 @@ WasmFunctionDeclarations class >> wasiFunctions [
 	^ #( #( wasi_config_new pointer #(  ) ) #( wasi_config_delete void #( pointer ) ) #( wasi_config_set_argv bool #( pointer size
 	           pointer ) ) #( wasi_config_set_env bool #( pointer size pointer pointer ) )
 	     #( wasi_config_set_stdin_bytes void #( pointer pointer ) ) #( wasi_config_preopen_dir bool #( pointer pointer pointer
-	           bool ) ) #( wasmtime_context_set_wasi error #( pointer pointer ) )
+	           bool ) ) #( wasi_config_set_stdout_file bool #( pointer pointer ) ) #( wasi_config_set_stderr_file bool #( pointer pointer ) ) #( wasmtime_context_set_wasi error #( pointer pointer ) )
 	     #( wasmtime_caller_export_get bool #( pointer pointer size pointer ) ) )
 ]

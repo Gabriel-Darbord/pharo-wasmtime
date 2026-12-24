@@ -1,9 +1,16 @@
 # WASI programs
 
 A compiler for Rust, C or Go can make a whole program instead of a library. Such a
-program uses WASI, an interface to the system: arguments, files, clocks. This
-project runs programs for the version `wasi_snapshot_preview1`. Compilers call this
-target `wasm32-wasip1`, `wasm32-wasi` or `wasip1`.
+program uses WASI, an interface to the system: arguments, files, clocks. There are two
+versions, and this project runs both:
+
+| Version | The program is | Names of the target in compilers |
+| --- | --- | --- |
+| `wasi_snapshot_preview1` | a module | `wasm32-wasip1`, `wasm32-wasi`, `wasip1` |
+| 0.2 | a component | `wasm32-wasip2`, `wasip2` |
+
+A `WasmProgram` says what the program gets, and is the same for both. Send `run:` to a
+`WasmModule` or to a `WasmComponent`:
 
 ```smalltalk
 | module run |
@@ -44,7 +51,10 @@ WasmProgram new
 | `output:`, `errorOutput:` | the outputs are kept in the image. With it, they go to a binary stream |
 | `outputLimit:` | 16 MiB for both outputs together |
 
-A program always has the clocks and random numbers. It has no network.
+A program always has the clocks and random numbers. It has no network: with WASI 0.2 it
+can ask for a socket, and gets the error `access-denied`. The interface `wasi:http` of
+WASI 0.2 is not there at all, because Wasmtime would let the program reach each address.
+A component that needs it signals a `WasmLinkError`.
 
 A program can use a folder with all that is in it, and nothing above it: neither
 with `..` nor through a symbolic link.
@@ -54,7 +64,7 @@ with `..` nor through a symbolic link.
 `run:` answers a `WasmProgramRun`, with `status`, `isSuccess`, `outputText`,
 `errorText`, and the same as bytes. A status other than 0 is no error in Pharo. It is
 a number from 0 to 4294967295: a program that ends with -1 has the status
-4294967295.
+4294967295. A component tells only whether all went well: its status is 0 or 1.
 
 A trap or a limit is an error. The limits are those of the store:
 
@@ -71,7 +81,39 @@ module := WasmModule fromText: '(module (memory (export "memory") 1) (func (expo
 
 A store runs one program, once.
 
-## What to know
+## A library that needs WASI
+
+A component that is no program can need WASI too, for example for random numbers. Give it
+a `WasmProgram` when you make the instance:
+
+```smalltalk
+| component function |
+component := WasmComponent fromText: '(component
+	(import "wasi:random/random@0.2.0" (instance $random (export "get-random-u64" (func (result u64)))))
+	(core func $get (canon lower (func $random "get-random-u64")))
+	(core module $code
+		(import "" "get" (func $get (result i64)))
+		(func (export "dice") (result i64) (i64.add (i64.rem_u (call $get) (i64.const 6)) (i64.const 1))))
+	(core instance $code (instantiate $code (with "" (instance (export "get" (func $get))))))
+	(func (export "dice") (result u64) (canon lift (core func $code "dice"))))'.
+function := (component instantiateWith: [ :given | given addProgram: WasmProgram new ]) at: 'dice'.
+function value between: 1 and: 6 "true"
+```
+
+`addProgram:` works for a module as well. What you give by name goes before what the
+program gives. So a block for `get-random-u64` can answer the same numbers each time.
+
+## What to know about a component
+
+- The image answers while a component computes, sleeps or waits for a file, and the time
+  limit holds. Wasmtime works with files in threads of its own.
+- The outputs go through a file without a name in the folder for temporary files. Pharo
+  copies it at least each time that the component gives the processor back. So a stream
+  of `output:` gets the text while the program runs, and `outputLimit:` is looked at then:
+  the file can become some megabytes larger than the limit.
+- The version 0.2.12 is there. It serves components for each version 0.2.
+
+## What to know about a module
 
 - The image answers while a program runs or sleeps, and the time limit holds, also for
   a program that does nothing but ask for files. Both wait for the end of one function
@@ -81,10 +123,11 @@ A store runs one program, once.
   Pharo, which takes about 45 microseconds more. Small reads and writes are slow.
 - The store holds one more instance for a program that uses one of these functions. It
   counts for `instanceCountLimit:`.
-- `writeFolder:as:` has no limit on the size of what is written.
 - Do not give a folder that holds a named pipe: a program that opens it blocks the
   image.
 - Each write to an output is a call to Pharo. A program that writes each character
   alone is slow.
 - A program that closes its output and opens a file, which then has the same number,
   still writes to the output and not to the file.
+
+For both, `writeFolder:as:` has no limit on the size of what is written.

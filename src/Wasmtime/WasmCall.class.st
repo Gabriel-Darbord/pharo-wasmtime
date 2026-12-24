@@ -57,7 +57,7 @@ WasmCall >> advance [
 	^ [
 		  [
 			  self checkDeadline.
-			  (self performOutside: [ self step ]) or: [ hostFunction isNotNil ] ] whileFalse: [ Processor yield ].
+			  (self performOutside: [ self step ]) or: [ hostFunction isNotNil ] ] whileFalse: [ self pause ].
 		  hostFunction isNil ]
 		  on: Error
 		  do: [ :error |
@@ -173,6 +173,13 @@ WasmCall >> parent [
 	"The call that waits for me, because its module called a function of Pharo that calls a module, or nil."
 
 	^ parent
+]
+
+{ #category : 'private' }
+WasmCall >> pause [
+	"The turn of the other processes between two slices."
+
+	Processor yield
 ]
 
 { #category : 'private' }

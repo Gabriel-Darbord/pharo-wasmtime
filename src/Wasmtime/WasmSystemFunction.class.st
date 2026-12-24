@@ -3,7 +3,7 @@ I am a function of WASI that Wasmtime does, and that can take long: it asks the 
 
 A function of WASI works on the memory that its caller exports. Pharo exports none. So I call it through a small module, which gets the memory of the program and exports it again: see #moduleText.
 
-The other functions of WASI answer at once, whatever the program was given: clock_res_get, clock_time_get, fd_tell, sched_yield and proc_raise. They stay in Wasmtime. Three more are blocks of WasmProgramRun.
+The other functions of WASI answer at once, whatever the program was given: clock_res_get, clock_time_get, fd_tell, sched_yield and proc_raise. They stay in Wasmtime. Three more are blocks of WasmModuleRun.
 
 Example:
 
@@ -11,7 +11,7 @@ Example:
 
 Instance variables:
 - name: the name of the function in WASI
-- run: the WasmProgramRun of the program, which has the small module
+- run: the WasmModuleRun of the program, which has the small module
 "
 Class {
 	#name : 'WasmSystemFunction',

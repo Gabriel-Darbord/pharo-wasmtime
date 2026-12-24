@@ -28,7 +28,7 @@ Instance variables:
 - limits: the largest size of a memory and of a table, and how many instances, tables and memories there can be
 - timeLimit: the Duration of a call, or nil
 - fuelLimit: whether #fuel: was sent
-- programRun: the WasmProgramRun of my module, when it is a WASI program
+- programRun: the WasmProgramRun of the WASI program that I run, or nil
 - components: the WasmStoreComponents, which knows what my components have
 "
 Class {
@@ -135,6 +135,7 @@ WasmStore >> close [
 	self critical: [
 			currentCall ifNotNil: [ WasmError signal: 'This store cannot be closed while one of its modules runs.' ].
 			handle release.
+			programRun ifNotNil: [ programRun close ].
 			components ifNotNil: [
 					components
 						break;
@@ -235,12 +236,7 @@ WasmStore >> fuel [
 	"What is left of the fuel, or nil when it has no limit."
 
 	fuelLimit ifFalse: [ ^ nil ].
-	^ self evaluate: [
-			  self library allocate: 8 during: [ :result |
-					  self library check: #wasmtime_context_get_fuel with: {
-							  self context.
-							  result }.
-					  result uint64AtOffset: 0 ] ]
+	^ self evaluate: [ self nativeFuel ]
 ]
 
 { #category : 'limits' }
@@ -347,6 +343,18 @@ WasmStore >> memoryLimit: aNumber [
 	self limit: 1 to: aNumber
 ]
 
+{ #category : 'private' }
+WasmStore >> nativeFuel [
+	"What C counts. An engine that does not count has always the same."
+
+	engine configuration isMetered ifFalse: [ ^ 0 ].
+	^ self library allocate: 8 during: [ :result |
+			  self library check: #wasmtime_context_get_fuel with: {
+					  self context.
+					  result }.
+			  result uint64AtOffset: 0 ]
+]
+
 { #category : 'accessing' }
 WasmStore >> number [
 
@@ -362,6 +370,13 @@ WasmStore >> objectReferredAt: anAddress [
 			          self context.
 			          anAddress }.
 	^ ticket = 0 ifFalse: [ objects at: (self runtime numberOf: ticket) ]
+]
+
+{ #category : 'programs' }
+WasmStore >> programRun [
+	"What my module or my components get of the system, or nil for nothing."
+
+	^ programRun
 ]
 
 { #category : 'references' }

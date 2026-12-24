@@ -43,7 +43,7 @@ WasmImports >> addProgram: aProgram [
 	"Give the module the functions of WASI, with what the program says. Answer the WasmProgramRun, which collects what the module writes."
 
 	| run |
-	run := WasmProgramRun of: aProgram in: store.
+	run := WasmModuleRun of: aProgram in: store.
 	self addSystem.
 	run defineIn: self.
 	^ run
