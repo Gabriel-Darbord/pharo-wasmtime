@@ -12,6 +12,30 @@ Class {
 }
 
 { #category : 'tests' }
+WasmChecksTest >> testBenchmarkComputesTheSame [
+
+	| benchmark instance |
+	self needLibrary.
+	benchmark := WasmBenchmark new.
+	instance := benchmark instanceOf: (WasmModule fromText: benchmark moduleText).
+	self assert: ((instance at: 'fibonacci') value: 15) equals: 610.
+	self assert: (benchmark fibonacci: 15) equals: 610.
+	self assert: ((instance at: 'primesBelow') value: 1000) equals: 168.
+	self assert: (benchmark primesBelow: 1000) equals: 168
+]
+
+{ #category : 'tests' }
+WasmChecksTest >> testBenchmarkReport [
+
+	| benchmark |
+	benchmark := WasmBenchmark new.
+	self assert: (benchmark textFor: 2.345) equals: '2.3 microseconds'.
+	self assert: (benchmark textFor: 15400) equals: '15 milliseconds'.
+	benchmark measure: 'nothing' times: 1 do: [ ].
+	self assert: benchmark report lines third equals: '| nothing | 0.0 microseconds |'
+]
+
+{ #category : 'tests' }
 WasmChecksTest >> testCountingLibrarySeesWhatIsLeft [
 
 	| library engine module |
