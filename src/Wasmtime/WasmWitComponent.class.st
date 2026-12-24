@@ -24,6 +24,15 @@ WasmWitComponent class >> readFrom: anAddress named: aName with: aReader [
 	^ self new
 ]
 
+{ #category : 'linking' }
+WasmWitComponent >> definitionNamed: aName from: aGivenInterface for: aLinker [
+	"Wasmtime has no function to give a component to another one. A tool such as wac puts them together before."
+
+	WasmLinkError signal:
+		('The component needs another component as {1}, which Wasmtime cannot give it. Put the two together before.' format:
+			 { (aGivenInterface fullNameOf: aName) })
+]
+
 { #category : 'accessing' }
 WasmWitComponent >> kindName [
 

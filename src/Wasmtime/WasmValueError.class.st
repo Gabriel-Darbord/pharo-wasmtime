@@ -1,13 +1,19 @@
 "
-An object of Pharo cannot become a value of the type that a component needs. I say where in the whole object the wrong part is.
+An object of Pharo cannot become a value of the type that a component needs. I say where in the whole object the wrong part is. A wrong argument stops the call before the component runs.
 
 Example:
 
 	| instance |
 	instance := (WasmComponent fromText: '(component
-		(import ""sum"" (func $sum (param ""numbers"" (list u8)) (result u32)))
-		(export ""total"" (func $sum)))') instantiateWith: [ :given | given at: 'sum' do: [ :numbers | numbers sum ] ].
-	[ (instance at: 'total') value: #(1 2 300) ]
+		(core module $code
+			(memory (export ""memory"") 1)
+			(func (export ""realloc"") (param i32 i32 i32 i32) (result i32) i32.const 16)
+			(func (export ""size"") (param i32 i32) (result i32) local.get 1))
+		(core instance $code (instantiate $code))
+		(func (export ""size"") (param ""numbers"" (list u8)) (result u32)
+			(canon lift (core func $code ""size"")
+				(memory (core memory $code ""memory"")) (realloc (core func $code ""realloc"")))))') instantiate.
+	[ (instance at: 'size') value: #( 1 2 300 ) ]
 		on: WasmValueError
 		do: [ :error | error messageText ] ""'argument 1 (numbers), element 3: 300 is not a value of type u8.'""
 

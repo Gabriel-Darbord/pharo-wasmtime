@@ -52,6 +52,24 @@ WasmFailure class >> takeTrap: anAddress from: aLibrary [
 			  yourself ] ensure: [ aLibrary call: #wasm_trap_delete with: { anAddress } ]
 ]
 
+{ #category : 'accessing' }
+WasmFailure class >> trapSign [
+	"What comes before the name of a trap in a text of Wasmtime."
+
+	^ 'wasm trap: '
+]
+
+{ #category : 'converting' }
+WasmFailure >> asComponentErrorOr: anErrorClass [
+	"The exception for me, when I ended a call of a component. C gives a trap as an error there, and only its text says which one."
+
+	| start text |
+	start := message findString: self class trapSign.
+	start = 0 ifTrue: [ ^ self asErrorOr: anErrorClass ].
+	text := (message copyFrom: start + self class trapSign size to: message size) copyUpTo: Character lf.
+	^ WasmTrap forNativeText: text frames: frames
+]
+
 { #category : 'converting' }
 WasmFailure >> asErrorOr: anErrorClass [
 	"The exception for me. The class is for an error that is no trap."
@@ -86,6 +104,14 @@ WasmFailure >> framesFrom: aLibrary with: aBlock [
 				  (1 to: (vector uint64AtOffset: 0)) collect: [ :index |
 					  WasmFrame readFrom: (addresses pointerAtOffset: (index - 1) * 8) library: aLibrary ] ] ensure: [
 				  aLibrary call: #wasm_frame_vec_delete with: { vector } ] ]
+]
+
+{ #category : 'testing' }
+WasmFailure >> isAboutLimit [
+	"Whether a store refused to make something because of its limits. Only the text says it."
+
+	^ #( 'exceeds memory limits' 'exceeds table limits' 'resource limit exceeded' ) anySatisfy: [ :each |
+		  message includesSubstring: each ]
 ]
 
 { #category : 'accessing' }

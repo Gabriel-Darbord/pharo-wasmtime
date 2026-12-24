@@ -91,6 +91,7 @@ WasmWitOption >> valueKind [
 { #category : 'writing' }
 WasmWitOption >> write: anObject to: anAddress offset: anOffset with: aTransfer [
 
+	aTransfer startKind: self valueKind at: anAddress offset: anOffset.
 	anObject ifNotNil: [
 			aTransfer
 				writeBoxOf: ((anObject isKindOf: WasmSome)
@@ -98,6 +99,5 @@ WasmWitOption >> write: anObject to: anAddress offset: anOffset with: aTransfer 
 						 ifFalse: [ anObject ])
 				as: content
 				to: anAddress
-				offset: anOffset + ComponentValueContent ].
-	anAddress uint8AtOffset: anOffset put: self valueKind
+				offset: anOffset + ComponentValueContent ]
 ]

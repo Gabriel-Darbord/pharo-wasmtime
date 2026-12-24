@@ -42,7 +42,8 @@ Class {
 		'operation',
 		'failure',
 		'isHostDone',
-		'reply'
+		'reply',
+		'isComplete'
 	],
 	#category : 'Wasmtime-Running',
 	#package : 'Wasmtime',
@@ -109,11 +110,31 @@ WasmCall >> function: aHostFunction caller: aCaller arguments: arguments results
 		do: [ :error | failure := error ]
 ]
 
+{ #category : 'private' }
+WasmCall >> futureClass [
+
+	^ WasmFuture
+]
+
 { #category : 'initialization' }
 WasmCall >> initialize [
 
 	super initialize.
-	isHostDone := true
+	isHostDone := true.
+	isComplete := false
+]
+
+{ #category : 'private' }
+WasmCall >> isBroken [
+	"Whether something ended me in the middle, or with an error of the module."
+
+	^ isComplete not and: [ self isStarted ]
+]
+
+{ #category : 'private' }
+WasmCall >> isStarted [
+
+	^ future isNotNil and: [ future isStarted ]
 ]
 
 { #category : 'private' }
@@ -128,7 +149,7 @@ WasmCall >> newDeadline [
 WasmCall >> newFutureOfSize: aSize [
 	"The memory for the call. The store knows it from now on, for the case that nobody ends the call."
 
-	future := WasmFuture on: store runtime size: aSize.
+	future := self futureClass on: store runtime size: aSize.
 	store handle addFuture: future.
 	^ future buffer
 ]
@@ -163,6 +184,20 @@ WasmCall >> performOutside: aBlock [
 ]
 
 { #category : 'private' }
+WasmCall >> prepare [
+	"Do in the process of the caller what can be done there before the beginning. A subclass that has nothing to do starts at once."
+
+	
+]
+
+{ #category : 'private' }
+WasmCall >> readAnswer [
+	"Read in the process of the caller what can be read there after the end, while the memory of the call exists."
+
+	
+]
+
+{ #category : 'private' }
 WasmCall >> readResult [
 
 	self subclassResponsibility
@@ -182,8 +217,11 @@ WasmCall >> release [
 
 	[
 		store runtime critical: [
-				store handle releaseFuture: future.
-				store currentCall: parent ] ] ifCurtailed: [ self release ]
+				| isBroken |
+				isBroken := self isBroken.
+				future ifNotNil: [ store handle releaseFuture: future ].
+				store currentCall: parent.
+				isBroken ifTrue: [ store breakComponents ] ] ] ifCurtailed: [ self release ]
 ]
 
 { #category : 'private' }
@@ -217,7 +255,10 @@ WasmCall >> run [
 			  [
 				  store currentCall: self.
 				  deadline := self newDeadline.
-				  [ self advance ] whileFalse: [ self runHostFunction ].
+				  self prepare.
+				  [ outcome isNotNil or: [ self advance ] ] whileFalse: [ self runHostFunction ].
+				  outcome ifNil: [ self readAnswer ].
+				  isComplete := outcome isNil.
 				  self release ] ifCurtailed: [ self release ].
 			  outcome ifNotNil: [ outcome signal ].
 			  self result ]
@@ -259,7 +300,7 @@ WasmCall >> start [
 WasmCall >> step [
 	"Let the module run for a slice, first with the answer of the function that it called. Answer whether it is over."
 
-	future ifNil: [ self start ].
+	self isStarted ifFalse: [ self start ].
 	operation := reply.
 	reply := nil.
 	future poll ifFalse: [

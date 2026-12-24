@@ -121,6 +121,8 @@ WasmWitResult >> valueKind [
 WasmWitResult >> write: anObject to: anAddress offset: anOffset with: aTransfer [
 
 	(anObject isKindOf: WasmResult) ifFalse: [ ^ self refuse: anObject ].
+	aTransfer startKind: self valueKind at: anAddress offset: anOffset.
+	anAddress uint8AtOffset: anOffset + ComponentValueContent put: anObject isOk asBit.
 	[
 		aTransfer
 			writeBoxOf: anObject value
@@ -133,7 +135,5 @@ WasmWitResult >> write: anObject to: anAddress offset: anOffset with: aTransfer 
 		do: [ :error |
 				error passFrom: (anObject isOk
 						 ifTrue: [ 'ok' ]
-						 ifFalse: [ 'error' ]) ].
-	anAddress uint8AtOffset: anOffset + ComponentValueContent put: anObject isOk asBit.
-	anAddress uint8AtOffset: anOffset put: self valueKind
+						 ifFalse: [ 'error' ]) ]
 ]

@@ -44,13 +44,10 @@ WasmInstantiation >> module: aModule linker: anAddress [
 
 { #category : 'private' }
 WasmInstantiation >> outcomeFor: aFailure [
-	"C has one kind of error for a wrong import and for a limit of the store. Only the text tells them apart."
+	"C has one kind of error for a wrong import and for a limit of the store."
 
-	| isLimit |
-	isLimit := #( 'exceeds memory limits' 'exceeds table limits' 'resource limit exceeded' ) anySatisfy: [ :each |
-		           aFailure message includesSubstring: each ].
 	^ store takeException ifNil: [
-			  aFailure asErrorOr: (isLimit
+			  aFailure asErrorOr: (aFailure isAboutLimit
 					   ifTrue: [ WasmLimitError ]
 					   ifFalse: [ WasmLinkError ]) ]
 ]

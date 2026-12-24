@@ -7,10 +7,7 @@ Example:
 	component := WasmComponent fromText: '(component (import ""add"" (func (param ""a"" u32) (param ""b"" u32) (result u32))))'.
 	(component imports at: 'add') parameterNames ""#('a' 'b')""
 
-The functions of a resource are in its interface, with a name that says their role:
-	[constructor]blob
-	[method]blob.write
-	[static]blob.merge
+The functions of a resource are in its interface, with a name that says their role: '[constructor]blob', '[method]blob.write' or '[static]blob.merge'.
 
 Instance variables:
 - name: my name in the component
@@ -36,6 +33,13 @@ Class {
 }
 
 { #category : 'instance creation' }
+WasmWitFunction class >> dropping: aResource [
+	"The type of a function that only takes a resource, and so drops it."
+
+	^ self named: aResource dropName parameters: { (#resource -> (WasmWitHandle of: aResource isOwned: true)) } result: nil
+]
+
+{ #category : 'instance creation' }
 WasmWitFunction class >> named: aName parameters: someAssociations result: aTypeOrNil [
 	"The associations give the name and the type of each parameter."
 
@@ -56,10 +60,39 @@ WasmWitFunction class >> readFrom: anAddress named: aName with: aReader [
 		  result: (aReader typeFrom: #wasmtime_component_func_type_result with: { type })
 ]
 
+{ #category : 'linking' }
+WasmWitFunction >> definitionNamed: aName from: aGivenInterface for: aLinker [
+
+	| fullName |
+	fullName := aGivenInterface fullNameOf: aName.
+	^ (aGivenInterface functionFor: self)
+		  ifNil: [
+				  aLinker miss: ('{1}: {2}' format: {
+							   fullName.
+							   self }) ]
+		  ifNotNil: [ :block |
+				  (WasmComponentHostFunction named: fullName type: self do: block)
+					  checkBlock;
+					  yourself ]
+]
+
+{ #category : 'running' }
+WasmWitFunction >> externNamed: aName in: anInterface [
+
+	^ anInterface functionNamed: aName as: self
+]
+
 { #category : 'testing' }
 WasmWitFunction >> isConstructor [
 
 	^ name beginsWith: '[constructor]'
+]
+
+{ #category : 'testing' }
+WasmWitFunction >> isFor: aResource [
+	"Whether I am one of the functions of the resource. Its own type is in my first parameter or in my result, but for some it is only in my name."
+
+	^ self isOfResource and: [ self resourceName = aResource name ]
 ]
 
 { #category : 'testing' }
@@ -84,6 +117,12 @@ WasmWitFunction >> isOfResource [
 WasmWitFunction >> isStatic [
 
 	^ name beginsWith: '[static]'
+]
+
+{ #category : 'testing' }
+WasmWitFunction >> isValue [
+
+	^ true
 ]
 
 { #category : 'accessing' }
@@ -169,6 +208,14 @@ WasmWitFunction >> printResultOn: aStream [
 			aStream print: resultType ]
 ]
 
+{ #category : 'values' }
+WasmWitFunction >> readArgumentsAt: anAddress with: aTransfer [
+	"What a component gives to a function of Pharo."
+
+	^ parameterTypes withIndexCollect: [ :type :index |
+		  type readAt: anAddress offset: index - 1 * ComponentValueSize with: aTransfer ]
+]
+
 { #category : 'accessing' }
 WasmWitFunction >> resourceName [
 	"The resource that I belong to, or nil."
@@ -190,4 +237,22 @@ WasmWitFunction >> shortName [
 	^ self isOfResource
 		  ifTrue: [ name copyAfter: $. ]
 		  ifFalse: [ name ]
+]
+
+{ #category : 'values' }
+WasmWitFunction >> writeArguments: aCollection in: aFuture with: aTransfer [
+	"The arguments are the first values of the call. An error says which one is wrong."
+
+	aCollection withIndexDo: [ :each :index |
+			[
+				(parameterTypes at: index)
+					write: each
+					to: (aFuture valueAt: index - 1)
+					offset: 0
+					with: aTransfer ]
+				on: WasmValueError
+				do: [ :error |
+						error passFrom: ('argument {1} ({2})' format: {
+									 index.
+									 (parameterNames at: index) }) ] ]
 ]

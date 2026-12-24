@@ -84,6 +84,12 @@ WasmWitType >> answerFrom: anObject [
 	^ anObject
 ]
 
+{ #category : 'linking' }
+WasmWitType >> definitionNamed: aName from: aGivenInterface for: aLinker [
+
+	^ nil
+]
+
 { #category : 'comparing' }
 WasmWitType >> hash [
 
@@ -102,6 +108,12 @@ WasmWitType >> isDefinedByName [
 	"Whether WIT gives a name to such a type."
 
 	^ false
+]
+
+{ #category : 'testing' }
+WasmWitType >> isType [
+
+	^ true
 ]
 
 { #category : 'accessing' }
@@ -167,7 +179,7 @@ WasmWitType >> valueKind [
 
 { #category : 'writing' }
 WasmWitType >> write: anObject to: anAddress offset: anOffset with: aTransfer [
-	"Write a wasmtime_component_val_t for the object, or signal a WasmValueError when it is none of mine. The memory is filled with zeros before, and can be freed as a value of C at any moment: so the number of the kind is written when the content is safe."
+	"Write a wasmtime_component_val_t for the object, or signal a WasmValueError when it is none of mine. C can free the value at any moment. So the number of the kind is written last when the content is in the value itself, and with WasmValueTransfer>>#startKind:at:offset: when the content is somewhere else."
 
 	self subclassResponsibility
 ]

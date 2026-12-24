@@ -9,11 +9,13 @@ Example:
 	(WasmModule fromText: '(module)' engine: engine) close.
 	library left ""one engine""
 
-Wasmtime writes the trap or the error that ends a call where a function cannot show it. These are counted when they are released only, as #trap and #errorOfCall.
+Wasmtime writes the trap or the error that ends a call where a function cannot show it. These are counted when they are released only, as #trap and #errorOfCall. The values of components are not counted, because they can hold each other.
 
 Instance variables:
 - made, released: a Bag of kinds, such as #module
 - errors: the addresses of the errors that functions answered, and that are not released
+- makers, releasers, writers: the kind of object for each function that makes or releases one, see the class side
+- declarations: what the functions of C answer and take
 "
 Class {
 	#name : 'WasmCountingLibrary',
@@ -21,7 +23,11 @@ Class {
 	#instVars : [
 		'made',
 		'released',
-		'errors'
+		'errors',
+		'makers',
+		'releasers',
+		'writers',
+		'declarations'
 	],
 	#category : 'Wasmtime-Development-Checks',
 	#package : 'Wasmtime-Development',
@@ -30,7 +36,7 @@ Class {
 
 { #category : 'accessing' }
 WasmCountingLibrary class >> makers [
-	"The functions that answer a new object."
+	"The functions that answer a new object, or a null address for none."
 
 	^ {
 		  (#wasm_engine_new_with_config -> #engine).
@@ -40,7 +46,16 @@ WasmCountingLibrary class >> makers [
 		  (#wasmtime_linker_instantiate_async -> #future).
 		  (#wasm_functype_new -> #functionType).
 		  (#wasm_globaltype_new -> #globalType).
-		  (#wasm_tabletype_new -> #tableType) } asDictionary
+		  (#wasm_tabletype_new -> #tableType).
+		  (#wasmtime_component_linker_new -> #componentLinker).
+		  (#wasmtime_component_linker_root -> #linkerInstance).
+		  (#wasmtime_component_linker_instantiate_async -> #future).
+		  (#wasmtime_component_func_call_async -> #future).
+		  (#wasmtime_component_instance_get_export_index -> #exportIndex).
+		  (#wasmtime_component_type -> #componentType).
+		  (#wasmtime_component_resource_type_clone -> #resourceType).
+		  (#wasmtime_component_resource_type_new_host -> #resourceType).
+		  (#wasmtime_component_resource_host_new -> #hostResource) } asDictionary
 ]
 
 { #category : 'accessing' }
@@ -56,7 +71,14 @@ WasmCountingLibrary class >> releasers [
 		  (#wasm_tabletype_delete -> #tableType).
 		  (#wasm_memorytype_delete -> #memoryType).
 		  (#wasmtime_module_delete -> #module).
-		  (#wasm_trap_delete -> #trap) } asDictionary
+		  (#wasm_trap_delete -> #trap).
+		  (#wasmtime_component_delete -> #component).
+		  (#wasmtime_component_linker_delete -> #componentLinker).
+		  (#wasmtime_component_linker_instance_delete -> #linkerInstance).
+		  (#wasmtime_component_export_index_delete -> #exportIndex).
+		  (#wasmtime_component_type_delete -> #componentType).
+		  (#wasmtime_component_resource_type_delete -> #resourceType).
+		  (#wasmtime_component_resource_host_delete -> #hostResource) } asDictionary
 ]
 
 { #category : 'accessing' }
@@ -66,7 +88,11 @@ WasmCountingLibrary class >> writers [
 	^ {
 		  (#wasmtime_module_new -> #module).
 		  (#wasmtime_module_deserialize -> #module).
-		  (#wasmtime_memorytype_new -> #memoryType) } asDictionary
+		  (#wasmtime_memorytype_new -> #memoryType).
+		  (#wasmtime_component_new -> #component).
+		  (#wasmtime_component_deserialize -> #component).
+		  (#wasmtime_component_linker_instance_add_instance -> #linkerInstance).
+		  (#wasmtime_component_resource_any_to_host -> #hostResource) } asDictionary
 ]
 
 { #category : 'calling' }
@@ -74,13 +100,13 @@ WasmCountingLibrary >> call: aName with: arguments [
 
 	| result |
 	result := super call: aName with: arguments.
-	self class makers at: aName ifPresent: [ :kind | made add: kind ].
-	self class releasers at: aName ifPresent: [ :kind | released add: kind ].
+	makers at: aName ifPresent: [ :kind | result isNull ifFalse: [ made add: kind ] ].
+	releasers at: aName ifPresent: [ :kind | released add: kind ].
 	aName = #wasmtime_error_delete ifTrue: [ self releaseError: arguments first ].
-	(WasmFunctionDeclarations at: aName) first = #error ifTrue: [
+	(declarations at: aName) first = #error ifTrue: [
 			result isNull
 				ifFalse: [ self makeError: result ]
-				ifTrue: [ self class writers at: aName ifPresent: [ :kind | made add: kind ] ] ].
+				ifTrue: [ writers at: aName ifPresent: [ :kind | made add: kind ] ] ].
 	^ result
 ]
 
@@ -90,7 +116,11 @@ WasmCountingLibrary >> initialize [
 	super initialize.
 	made := Bag new.
 	released := Bag new.
-	errors := Set new
+	errors := Set new.
+	makers := self class makers.
+	releasers := self class releasers.
+	writers := self class writers.
+	declarations := WasmFunctionDeclarations all
 ]
 
 { #category : 'accessing' }

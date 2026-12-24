@@ -68,6 +68,13 @@ WasmModule class >> validate: aByteArray [
 				orSignal: WasmModuleError ]
 ]
 
+{ #category : 'instantiating' }
+WasmModule >> defineOn: anAddress at: aName for: aLinker [
+	"Give me to a component, which can make instances of me."
+
+	aLinker defineModule: self on: anAddress at: aName
+]
+
 { #category : 'accessing' }
 WasmModule >> exportNamed: aString [
 
@@ -116,6 +123,12 @@ WasmModule >> importsDo: aBlock [
 						value: type ] ]
 ]
 
+{ #category : 'instantiating' }
+WasmModule >> importsIn: aStore [
+
+	^ WasmImports in: aStore
+]
+
 { #category : 'inspecting' }
 WasmModule >> inspectionExports: aBuilder [
 
@@ -145,35 +158,6 @@ WasmModule >> inspectionImports: aBuilder [
 WasmModule >> inspectionImportsContext: aContext [
 
 	aContext active: imports isNotEmpty
-]
-
-{ #category : 'instantiating' }
-WasmModule >> instantiate [
-	"A new instance in a store of its own, with the limits of a new WasmStore. It gets nothing: a WasmLinkError says what is missing when I need something."
-
-	^ self instantiateIn: (WasmStore on: engine)
-]
-
-{ #category : 'instantiating' }
-WasmModule >> instantiateIn: aStore [
-
-	^ self instantiateIn: aStore with: [ :none |  ]
-]
-
-{ #category : 'instantiating' }
-WasmModule >> instantiateIn: aStore with: aBlock [
-
-	| given |
-	given := WasmImports in: aStore.
-	aBlock value: given.
-	^ given instantiate: self
-]
-
-{ #category : 'instantiating' }
-WasmModule >> instantiateWith: aBlock [
-	"A new instance in a store of its own. The block gets the WasmImports, and says there what I get."
-
-	^ self instantiateIn: (WasmStore on: engine) with: aBlock
 ]
 
 { #category : 'accessing' }

@@ -36,7 +36,9 @@ WasmHeaderCheck >> callbacks [
 
 	^ {
 		  (#wasmtime_func_async_callback_t -> #( void #( pointer pointer pointer size pointer size pointer pointer ) )).
-		  (#wasmtime_func_async_continuation_callback_t -> #( bool #( pointer ) )) }
+		  (#wasmtime_func_async_continuation_callback_t -> #( bool #( pointer ) )).
+		  (#wasmtime_component_func_async_callback_t -> #( void #( pointer pointer pointer pointer size pointer size pointer pointer ) )).
+		  (#wasmtime_component_resource_destructor_t -> #( error #( pointer pointer uint32 ) )) }
 ]
 
 { #category : 'facts' }
@@ -338,10 +340,15 @@ WasmHeaderCheck >> signatures [
 { #category : 'facts' }
 WasmHeaderCheck >> trapNumbers [
 
-	^ WasmTrap codes withIndexCollect: [ :each :index |
-			  'WASMTIME_TRAP_CODE_' , (each first = #unreachable
-				   ifTrue: [ 'UNREACHABLE_CODE_REACHED' ]
-				   ifFalse: [ self constantFor: each first ]) -> (index - 1) ]
+	| numbers |
+	numbers := WasmTrap codes withIndexCollect: [ :each :index |
+			           'WASMTIME_TRAP_CODE_' , (each first = #unreachable
+				            ifTrue: [ 'UNREACHABLE_CODE_REACHED' ]
+				            ifFalse: [ self constantFor: each first ]) -> (index - 1) ].
+	^ numbers
+	  ,
+	  (WasmTrap componentCodes associations collect: [ :each |
+		   'WASMTIME_TRAP_CODE_' , (self constantFor: each value first) -> each key ])
 ]
 
 { #category : 'running' }

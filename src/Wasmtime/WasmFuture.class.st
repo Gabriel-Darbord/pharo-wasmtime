@@ -49,6 +49,12 @@ WasmFuture >> buffer [
 	^ buffer
 ]
 
+{ #category : 'testing' }
+WasmFuture >> isStarted [
+
+	^ address isNotNil
+]
+
 { #category : 'running' }
 WasmFuture >> poll [
 	"Let the module run, until its end or until it waits. Answer whether it is over."
@@ -63,8 +69,16 @@ WasmFuture >> release [
 	buffer ifNil: [ ^ self ].
 	runtime isValid ifTrue: [
 			address ifNotNil: [ :future | runtime library call: #wasmtime_call_future_delete with: { future } ].
+			self releaseContent.
 			buffer free ].
 	address := buffer := nil
+]
+
+{ #category : 'releasing' }
+WasmFuture >> releaseContent [
+	"Free what the memory of the call points to. Nothing, for a call that works with numbers."
+
+	
 ]
 
 { #category : 'initialization' }

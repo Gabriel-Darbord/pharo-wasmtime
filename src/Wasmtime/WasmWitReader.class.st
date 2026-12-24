@@ -16,6 +16,7 @@ Instance variables:
 - library: the WasmLibrary
 - resources: for each WasmWitResource, its wasmtime_component_resource_type_t of C, which is mine to free
 - definedTypes: the types that have a name in the interface that I am reading, each as its own key
+- isInImports: whether I read what the component needs: a new resource there is one of Pharo
 "
 Class {
 	#name : 'WasmWitReader',
@@ -24,7 +25,8 @@ Class {
 		'engine',
 		'library',
 		'resources',
-		'definedTypes'
+		'definedTypes',
+		'isInImports'
 	],
 	#pools : [
 		'WasmLayout'
@@ -77,7 +79,8 @@ WasmWitReader >> initialize [
 
 	super initialize.
 	resources := OrderedCollection new.
-	definedTypes := Dictionary new
+	definedTypes := Dictionary new.
+	isInImports := false
 ]
 
 { #category : 'reading' }
@@ -189,12 +192,17 @@ WasmWitReader >> namesOf: aTypeAddress count: aCountName nth: aName [
 
 { #category : 'reading' }
 WasmWitReader >> read: aComponent [
+	"The imports come first: a resource that is new there is one that Pharo gives."
 
 	| type |
 	type := library call: #wasmtime_component_type with: { aComponent address }.
 	^ [
+		  | imports |
+		  isInImports := true.
+		  imports := self itemsOf: type count: #wasmtime_component_type_import_count nth: #wasmtime_component_type_import_nth.
+		  isInImports := false.
 		  {
-			  (self itemsOf: type count: #wasmtime_component_type_import_count nth: #wasmtime_component_type_import_nth).
+			  imports.
 			  (self itemsOf: type count: #wasmtime_component_type_export_count nth: #wasmtime_component_type_export_nth) } ] ensure: [
 			  library call: #wasmtime_component_type_delete with: { type }.
 			  self release ]
@@ -219,7 +227,9 @@ WasmWitReader >> resourceAt: anAddress [
 		  ifFound: [ :each | each key ]
 		  ifNone: [
 				  | resource |
-				  resource := WasmWitResource new.
+				  resource := isInImports
+					              ifTrue: [ WasmWitResource given ]
+					              ifFalse: [ WasmWitResource new ].
 				  resources add: resource -> (library call: #wasmtime_component_resource_type_clone with: { anAddress }).
 				  resource ]
 ]

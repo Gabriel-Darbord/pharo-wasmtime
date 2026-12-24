@@ -264,6 +264,42 @@ WasmCode >> functionToSave [
 	^ self subclassResponsibility
 ]
 
+{ #category : 'instantiating' }
+WasmCode >> importsIn: aStore [
+	"What collects what I get."
+
+	self subclassResponsibility
+]
+
+{ #category : 'instantiating' }
+WasmCode >> instantiate [
+	"A new instance in a store of its own, with the limits of a new WasmStore. It gets nothing: a WasmLinkError says what is missing when I need something."
+
+	^ self instantiateIn: (WasmStore on: engine)
+]
+
+{ #category : 'instantiating' }
+WasmCode >> instantiateIn: aStore [
+
+	^ self instantiateIn: aStore with: [ :none |  ]
+]
+
+{ #category : 'instantiating' }
+WasmCode >> instantiateIn: aStore with: aBlock [
+
+	| given |
+	given := self importsIn: aStore.
+	aBlock value: given.
+	^ given instantiate: self
+]
+
+{ #category : 'instantiating' }
+WasmCode >> instantiateWith: aBlock [
+	"A new instance in a store of its own. The block gets the WasmImports or the WasmComponentImports, and says there what I get."
+
+	^ self instantiateIn: (WasmStore on: engine) with: aBlock
+]
+
 { #category : 'testing' }
 WasmCode >> isOpen [
 

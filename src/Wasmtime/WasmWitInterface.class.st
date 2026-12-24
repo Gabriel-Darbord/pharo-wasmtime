@@ -41,11 +41,43 @@ WasmWitInterface class >> readFrom: anAddress named: aName with: aReader [
 	^ self named: aName items: (aReader interfaceItemsOf: (anAddress pointerAtOffset: 0))
 ]
 
+{ #category : 'linking' }
+WasmWitInterface >> definitionNamed: aName from: aGivenInterface for: aLinker [
+	"An interface that has only types needs nobody. The errors about what is inside use my name as the component writes it."
+
+	| given fullName |
+	fullName := aGivenInterface fullNameOf: aName.
+	given := (aGivenInterface interfaceNamed: aName) ifNil: [
+			         (aLinker isOfSystem: aName) ifTrue: [ ^ nil ].
+			         self isType ifFalse: [ ^ aLinker miss: fullName ].
+			         WasmGivenInterface new ].
+	given name: fullName.
+	^ WasmInterfaceDefinition holding: (aLinker definitionsOf: items from: given)
+]
+
+{ #category : 'running' }
+WasmWitInterface >> externNamed: aName in: anInterface [
+
+	^ anInterface interfaceNamed: aName
+]
+
 { #category : 'accessing' }
 WasmWitInterface >> functions [
 	"My functions, with those of my resources."
 
 	^ items values select: [ :each | each isFunction ]
+]
+
+{ #category : 'testing' }
+WasmWitInterface >> isType [
+
+	^ items allSatisfy: [ :each | each isType ]
+]
+
+{ #category : 'testing' }
+WasmWitInterface >> isValue [
+
+	^ true
 ]
 
 { #category : 'accessing' }
@@ -75,39 +107,11 @@ WasmWitInterface >> name: aName items: aDictionary [
 
 { #category : 'printing' }
 WasmWitInterface >> printOn: aStream [
-	"The functions of a resource are inside the resource."
 
 	aStream << 'interface {'.
-	items keysAndValuesDo: [ :itemName :item |
-			(item isFunction and: [ item isOfResource ]) ifFalse: [
-					aStream
-						cr;
-						tab.
-					item isResource
-						ifTrue: [ self printResource: item named: itemName on: aStream ]
-						ifFalse: [ item printDeclarationOf: itemName on: aStream ] ] ].
+	WasmWitItem printDeclarationsOf: items as: '' on: aStream.
 	aStream
 		cr;
-		nextPut: $}
-]
-
-{ #category : 'printing' }
-WasmWitInterface >> printResource: aResource named: aName on: aStream [
-
-	| functions |
-	functions := self functions select: [ :each | each resourceName = aName ].
-	aStream << 'resource ' << aName.
-	functions ifEmpty: [ ^ aStream nextPut: $; ].
-	aStream << ' {'.
-	functions do: [ :each |
-			aStream
-				cr;
-				tab;
-				tab.
-			each printDeclarationOf: each shortName on: aStream ].
-	aStream
-		cr;
-		tab;
 		nextPut: $}
 ]
 

@@ -24,6 +24,12 @@ WasmWitModule class >> readFrom: anAddress named: aName with: aReader [
 	^ self new
 ]
 
+{ #category : 'linking' }
+WasmWitModule >> definitionNamed: aName from: aGivenInterface for: aLinker [
+
+	^ (aGivenInterface moduleNamed: aName) ifNil: [ aLinker miss: 'the module ' , (aGivenInterface fullNameOf: aName) ]
+]
+
 { #category : 'accessing' }
 WasmWitModule >> kindName [
 

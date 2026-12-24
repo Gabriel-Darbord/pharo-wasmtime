@@ -5,11 +5,16 @@ Example:
 
 	| instance |
 	instance := (WasmComponent fromText: '(component
-		(import ""read"" (func $read (result (result string (error string)))))
-		(export ""load"" (func $read)))') instantiateWith: [ :given | given at: 'read' do: [ WasmResult failedWith: 'no such file' ] ].
-	[ (instance at: 'load') value ]
+		(core module $code
+			(memory (export ""memory"") 1)
+			(data (i32.const 0) ""\01\07"")
+			(func (export ""read"") (result i32) i32.const 0))
+		(core instance $code (instantiate $code))
+		(func (export ""read"") (result (result string (error u8)))
+			(canon lift (core func $code ""read"") (memory (core memory $code ""memory"")))))') instantiate.
+	[ (instance at: 'read') value ]
 		on: WasmResultError
-		do: [ :error | error value ] ""'no such file'""
+		do: [ :error | error value ] ""7""
 
 Instance variables:
 - value: what the function said about the error, or nil

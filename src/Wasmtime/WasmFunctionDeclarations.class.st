@@ -65,6 +65,7 @@ WasmFunctionDeclarations class >> componentCallFunctions [
 
 	^ #( #( wasmtime_component_func_call_async pointer #( pointer pointer pointer size pointer size pointer ) )
 	     #( wasmtime_component_linker_new pointer #( pointer ) ) #( wasmtime_component_linker_delete void #( pointer ) )
+	     #( wasmtime_component_linker_allow_shadowing void #( pointer bool ) )
 	     #( wasmtime_component_linker_root pointer #( pointer ) ) #( wasmtime_component_linker_instance_add_instance
 	        error #( pointer pointer size pointer ) )
 	     #( wasmtime_component_linker_instance_add_module error #( pointer pointer size pointer ) )
@@ -132,6 +133,7 @@ WasmFunctionDeclarations class >> componentValueFunctions [
 	     #( wasmtime_component_valtuple_new_uninit void #( pointer size ) )
 	     #( wasmtime_component_valflags_new_uninit void #( pointer size ) )
 	     #( wasmtime_component_valmap_new_uninit void #( pointer size ) )
+	     #( wasmtime_component_resource_any_clone pointer #( pointer ) )
 	     #( wasmtime_component_resource_any_delete void #( pointer ) ) #( wasmtime_component_resource_any_to_host
 	        error #( pointer pointer pointer ) ) #( wasmtime_component_resource_host_to_any error #( pointer pointer pointer ) )
 	     #( wasmtime_component_resource_host_new pointer #( bool uint32 uint32 ) )

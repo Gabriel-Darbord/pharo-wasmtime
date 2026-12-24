@@ -125,6 +125,8 @@ WasmWitVariant >> write: anObject to: anAddress offset: anOffset with: aTransfer
 		            ifFalse: [ anObject ].
 	type := caseTypes at: (self placeOf: caseName in: caseNames of: 'case').
 	hasValue = type isNotNil ifFalse: [ self refuseCase: caseName with: type ].
+	aTransfer startKind: self valueKind at: anAddress offset: anOffset.
+	aTransfer writeText: caseName to: anAddress offset: anOffset + ComponentValueContent.
 	type ifNotNil: [
 			[
 				aTransfer
@@ -133,7 +135,5 @@ WasmWitVariant >> write: anObject to: anAddress offset: anOffset with: aTransfer
 					to: anAddress
 					offset: anOffset + ComponentValueContent + VariantPayload ]
 				on: WasmValueError
-				do: [ :error | error passFrom: 'case ' , caseName ] ].
-	aTransfer writeText: caseName to: anAddress offset: anOffset + ComponentValueContent.
-	anAddress uint8AtOffset: anOffset put: self valueKind
+				do: [ :error | error passFrom: 'case ' , caseName ] ]
 ]

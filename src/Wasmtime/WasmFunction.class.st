@@ -19,6 +19,8 @@ A function can also be a value, that the module keeps in a table or gives to som
 Class {
 	#name : 'WasmFunction',
 	#superclass : 'WasmExtern',
+	#traits : 'TWasmFunction',
+	#classTraits : 'TWasmFunction classTrait',
 	#pools : [
 		'WasmLayout'
 	],
@@ -70,21 +72,6 @@ WasmFunction class >> kind [
 	^ 0
 ]
 
-{ #category : 'evaluating' }
-WasmFunction >> cull: anObject [
-	"Like a block, I ignore what I do not take."
-
-	^ self valueWithArguments: ({ anObject } first: (self numArgs min: 1))
-]
-
-{ #category : 'evaluating' }
-WasmFunction >> cull: first cull: second [
-
-	^ self valueWithArguments: ({
-			   first.
-			   second } first: (self numArgs min: 2))
-]
-
 { #category : 'accessing' }
 WasmFunction >> kindName [
 
@@ -102,45 +89,6 @@ WasmFunction >> store: aStore native: aByteArray [
 	"Only the 16 first bytes are mine."
 
 	super store: aStore native: (aByteArray first: 16)
-]
-
-{ #category : 'evaluating' }
-WasmFunction >> value [
-
-	^ self valueWithArguments: #(  )
-]
-
-{ #category : 'evaluating' }
-WasmFunction >> value: anObject [
-
-	^ self valueWithArguments: { anObject }
-]
-
-{ #category : 'evaluating' }
-WasmFunction >> value: first value: second [
-
-	^ self valueWithArguments: {
-			  first.
-			  second }
-]
-
-{ #category : 'evaluating' }
-WasmFunction >> value: first value: second value: third [
-
-	^ self valueWithArguments: {
-			  first.
-			  second.
-			  third }
-]
-
-{ #category : 'evaluating' }
-WasmFunction >> value: first value: second value: third value: fourth [
-
-	^ self valueWithArguments: {
-			  first.
-			  second.
-			  third.
-			  fourth }
 ]
 
 { #category : 'evaluating' }
