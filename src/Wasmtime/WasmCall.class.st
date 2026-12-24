@@ -131,8 +131,9 @@ WasmCall >> isBroken [
 	^ isComplete not and: [ self isStarted ]
 ]
 
-{ #category : 'private' }
+{ #category : 'testing' }
 WasmCall >> isStarted [
+	"Whether my module has begun. Before that, it got nothing of what the caller gives."
 
 	^ future isNotNil and: [ future isStarted ]
 ]

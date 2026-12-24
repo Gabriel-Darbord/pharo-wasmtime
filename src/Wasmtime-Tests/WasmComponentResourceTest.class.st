@@ -97,6 +97,26 @@ WasmComponentResourceTest >> testBlobIsMadeAndDropped [
 ]
 
 { #category : 'tests - of Pharo' }
+WasmComponentResourceTest >> testBlobOfAProcessThatEndsAtAnyMoment [
+	"The component gets the blob at its beginning, and it ends once. Before that, nothing happened and the component can go on."
+
+	| blob process |
+	0 to: 60 do: [ :turns |
+			self useBlobs.
+			blob := self blob: 5.
+			process := [ (instance at: 'turn') value: blob ] fork.
+			turns // 10 timesRepeat: [ Processor yield ].
+			process terminate.
+			instance store components isBroken
+				ifTrue: [ self assert: blob ends equals: 1 ]
+				ifFalse: [
+						self assert: blob ends equals: 0.
+						(instance at: 'keep') value: blob ].
+			instance store close.
+			self assert: blob ends equals: 1 ]
+]
+
+{ #category : 'tests - of Pharo' }
 WasmComponentResourceTest >> testBlobsAfterAnError [
 	"The component cannot drop them any more, so Pharo does it."
 

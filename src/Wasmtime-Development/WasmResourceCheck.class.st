@@ -122,12 +122,12 @@ WasmResourceCheck >> dropBlob: aBlob [
 ]
 
 { #category : 'private' }
-WasmResourceCheck >> end: aBlock [
-	"End the process of a call that never comes back from the component."
+WasmResourceCheck >> end: aBlock in: anInstance [
+	"End the process of a call that never comes back from the component, once the component has begun."
 
 	| process |
 	process := aBlock fork.
-	2 milliSeconds wait.
+	[ process isTerminated or: [ self isRunning: anInstance ] ] whileFalse: [ 1 milliSecond wait ].
 	process terminate
 ]
 
@@ -229,13 +229,19 @@ WasmResourceCheck >> initialize [
 { #category : 'blobs' }
 WasmResourceCheck >> interruptBlobs: aCount [
 
-	self blobs: aCount breakWith: [ :blob :instance | self end: [ (instance at: 'turn') value: blob ] ]
+	self blobs: aCount breakWith: [ :blob :instance | self end: [ (instance at: 'turn') value: blob ] in: instance ]
 ]
 
 { #category : 'things' }
 WasmResourceCheck >> interruptThings: aCount [
 
-	self things: aCount breakWith: [ :thing :instance | self end: [ (instance at: 'turn') value: thing ] ]
+	self things: aCount breakWith: [ :thing :instance | self end: [ (instance at: 'turn') value: thing ] in: instance ]
+]
+
+{ #category : 'private' }
+WasmResourceCheck >> isRunning: anInstance [
+
+	^ anInstance store currentCall ifNil: [ false ] ifNotNil: [ :call | call isStarted ]
 ]
 
 { #category : 'blobs' }
