@@ -15,6 +15,9 @@ Each access is checked: outside of the memory it signals a SubscriptOutOfBounds.
 Class {
 	#name : 'WasmMemory',
 	#superclass : 'WasmExtern',
+	#pools : [
+		'WasmLayout'
+	],
 	#category : 'Wasmtime-Running',
 	#package : 'Wasmtime',
 	#tag : 'Running'
@@ -27,7 +30,7 @@ WasmMemory class >> in: aStore type: aType [
 	| library |
 	library := aStore library.
 	^ aStore evaluate: [
-			  library allocate: 24 during: [ :native |
+			  library allocate: MemorySize during: [ :native |
 					  aType withNativeFrom: aStore engine do: [ :nativeType |
 							  library
 								  check: #wasmtime_memory_new
@@ -36,7 +39,7 @@ WasmMemory class >> in: aStore type: aType [
 										  nativeType.
 										  native }
 								  orSignal: WasmLimitError ].
-					  self in: aStore native: (native copyFrom: 1 to: 24) ] ]
+					  self in: aStore native: (native copyFrom: 1 to: MemorySize) ] ]
 ]
 
 { #category : 'accessing' }

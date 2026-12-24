@@ -8,6 +8,9 @@ Example:
 Class {
 	#name : 'WasmFloatType',
 	#superclass : 'WasmValueType',
+	#pools : [
+		'WasmLayout'
+	],
 	#category : 'Wasmtime-Types',
 	#package : 'Wasmtime',
 	#tag : 'Types'
@@ -19,6 +22,6 @@ WasmFloatType >> write: anObject to: anAddress offset: anOffset in: aStore [
 	anObject isNumber ifFalse: [ ^ self refuse: anObject ].
 	anAddress uint8AtOffset: anOffset put: kind.
 	kind = 2
-		ifTrue: [ anAddress float32AtOffset: anOffset + 8 put: anObject asFloat ]
-		ifFalse: [ anAddress float64AtOffset: anOffset + 8 put: anObject asFloat ]
+		ifTrue: [ anAddress float32AtOffset: anOffset + ValueContent put: anObject asFloat ]
+		ifFalse: [ anAddress float64AtOffset: anOffset + ValueContent put: anObject asFloat ]
 ]

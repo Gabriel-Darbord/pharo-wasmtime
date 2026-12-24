@@ -19,6 +19,9 @@ A function can also be a value, that the module keeps in a table or gives to som
 Class {
 	#name : 'WasmFunction',
 	#superclass : 'WasmExtern',
+	#pools : [
+		'WasmLayout'
+	],
 	#category : 'Wasmtime-Running',
 	#package : 'Wasmtime',
 	#tag : 'Running'
@@ -27,7 +30,7 @@ Class {
 { #category : 'private' }
 WasmFunction class >> in: aStore readFrom: anAddress [
 
-	^ self in: aStore native: (anAddress copyFrom: 9 to: 32)
+	^ self in: aStore native: (anAddress copyFrom: ExternContent + 1 to: ExternSize)
 ]
 
 { #category : 'instance creation' }
@@ -49,13 +52,13 @@ WasmFunction class >> in: aStore type: aType do: aBlock [
 							  at: ''
 							  nativeType: nativeType
 							  in: aStore ].
-				  library allocate: 40 during: [ :extern |
+				  library allocate: ExternSize + 8 during: [ :extern |
 						  library call: #wasmtime_linker_get with: {
 								  linker.
 								  aStore context.
-								  (extern + 32).
+								  (extern + ExternSize).
 								  0.
-								  (extern + 32).
+								  (extern + ExternSize).
 								  0.
 								  extern }.
 						  self in: aStore readFrom: extern ] ] ensure: [ library call: #wasmtime_linker_delete with: { linker } ] ]

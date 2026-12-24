@@ -26,6 +26,9 @@ Class {
 		'exitStatus',
 		'frames'
 	],
+	#pools : [
+		'WasmLayout'
+	],
 	#category : 'Wasmtime-Library',
 	#package : 'Wasmtime',
 	#tag : 'Library'
@@ -84,11 +87,11 @@ WasmFailure >> frames [
 WasmFailure >> framesFrom: aLibrary with: aBlock [
 	"The block has a wasm_frame_vec_t filled, which holds an address for each frame."
 
-	^ aLibrary allocate: 16 during: [ :vector |
+	^ aLibrary allocate: VectorSize during: [ :vector |
 			  aBlock value: vector.
 			  [
 				  | addresses |
-				  addresses := vector pointerAtOffset: 8.
+				  addresses := vector pointerAtOffset: VectorData.
 				  (1 to: (vector uint64AtOffset: 0)) collect: [ :index |
 					  WasmFrame readFrom: (addresses pointerAtOffset: (index - 1) * 8) library: aLibrary ] ] ensure: [
 				  aLibrary call: #wasm_frame_vec_delete with: { vector } ] ]

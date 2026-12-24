@@ -8,6 +8,9 @@ Example:
 Class {
 	#name : 'WasmVectorType',
 	#superclass : 'WasmValueType',
+	#pools : [
+		'WasmLayout'
+	],
 	#category : 'Wasmtime-Types',
 	#package : 'Wasmtime',
 	#tag : 'Types'
@@ -18,5 +21,5 @@ WasmVectorType >> write: anObject to: anAddress offset: anOffset in: aStore [
 
 	((anObject isKindOf: ByteArray) and: [ anObject size = 16 ]) ifFalse: [ ^ self refuse: anObject ].
 	anAddress uint8AtOffset: anOffset put: kind.
-	anObject withIndexDo: [ :byte :index | anAddress uint8AtOffset: anOffset + 7 + index put: byte ]
+	anObject withIndexDo: [ :byte :index | anAddress uint8AtOffset: anOffset + ValueContent + index - 1 put: byte ]
 ]

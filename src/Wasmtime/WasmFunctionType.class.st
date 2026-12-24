@@ -15,6 +15,9 @@ Class {
 		'parameters',
 		'results'
 	],
+	#pools : [
+		'WasmLayout'
+	],
 	#category : 'Wasmtime-Types',
 	#package : 'Wasmtime',
 	#tag : 'Types'
@@ -78,7 +81,7 @@ WasmFunctionType >> printOn: aStream [
 { #category : 'values' }
 WasmFunctionType >> read: aCount valuesAt: anAddress offset: anOffset in: aStore [
 
-	^ (1 to: aCount) collect: [ :index | WasmValueType readValueAt: anAddress offset: anOffset + ((index - 1) * 32) in: aStore ]
+	^ (1 to: aCount) collect: [ :index | WasmValueType readValueAt: anAddress offset: anOffset + ((index - 1) * ValueSize) in: aStore ]
 ]
 
 { #category : 'reading' }
@@ -94,7 +97,7 @@ WasmFunctionType >> release: types at: anAddress offset: anOffset library: aLibr
 	"Wasmtime keeps what a reference refers to until the reference is given back."
 
 	types withIndexDo: [ :type :index |
-		type isReference ifTrue: [ aLibrary call: #wasmtime_val_unroot with: { (anAddress + (anOffset + ((index - 1) * 32))) } ] ]
+		type isReference ifTrue: [ aLibrary call: #wasmtime_val_unroot with: { (anAddress + (anOffset + ((index - 1) * ValueSize))) } ] ]
 ]
 
 { #category : 'values' }
@@ -135,12 +138,12 @@ WasmFunctionType >> withNativeFrom: anEngine do: aBlock [
 
 	| library native |
 	library := anEngine library.
-	native := library allocate: 32 during: [ :vectors |
+	native := library allocate: 2 * VectorSize during: [ :vectors |
 			          self writeVectorOf: parameters to: vectors from: anEngine.
-			          self writeVectorOf: results to: vectors + 16 from: anEngine.
+			          self writeVectorOf: results to: vectors + VectorSize from: anEngine.
 			          library call: #wasm_functype_new with: {
 					          vectors.
-					          (vectors + 16) } ].
+					          (vectors + VectorSize) } ].
 	^ [ aBlock value: native ] ensure: [ library call: #wasm_functype_delete with: { native } ]
 ]
 
@@ -151,7 +154,7 @@ WasmFunctionType >> write: aCollection as: types to: anAddress offset: anOffset 
 			type
 				write: (aCollection at: index)
 				to: anAddress
-				offset: anOffset + ((index - 1) * 32)
+				offset: anOffset + ((index - 1) * ValueSize)
 				in: aStore ]
 ]
 

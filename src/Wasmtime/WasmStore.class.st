@@ -47,6 +47,9 @@ Class {
 		'fuelLimit',
 		'programRun'
 	],
+	#pools : [
+		'WasmLayout'
+	],
 	#category : 'Wasmtime-Running',
 	#package : 'Wasmtime',
 	#tag : 'Running'
@@ -424,10 +427,10 @@ WasmStore >> tableLimit: aNumber [
 WasmStore >> takeException [
 	"The WasmUncaughtException for what a module threw and did not catch, or nil. I am sent where C can be used."
 
-	^ self library allocate: 32 during: [ :value |
+	^ self library allocate: ValueSize during: [ :value |
 			  (self library test: #wasmtime_context_take_exception with: {
 					   self context.
-					   (value + 8) }) ifTrue: [
+					   (value + ValueContent) }) ifTrue: [
 					  | reference |
 					  value uint8AtOffset: 0 put: 8.
 					  reference := WasmReference in: self readFrom: value.

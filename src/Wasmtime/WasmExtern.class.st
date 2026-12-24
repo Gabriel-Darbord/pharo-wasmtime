@@ -20,6 +20,9 @@ Class {
 		'type',
 		'nativeAddress'
 	],
+	#pools : [
+		'WasmLayout'
+	],
 	#category : 'Wasmtime-Running',
 	#package : 'Wasmtime',
 	#tag : 'Running'
@@ -41,7 +44,7 @@ WasmExtern class >> in: aStore readFrom: anAddress [
 	| kind |
 	kind := anAddress uint8AtOffset: 0.
 	kind = 4 ifTrue: [ WasmError signal: 'This binding does not support a memory that several threads share.' ].
-	^ (self subclasses detect: [ :each | each kind = kind ]) in: aStore native: (anAddress copyFrom: 9 to: 32)
+	^ (self subclasses detect: [ :each | each kind = kind ]) in: aStore native: (anAddress copyFrom: ExternContent + 1 to: ExternSize)
 ]
 
 { #category : 'accessing' }
@@ -157,8 +160,8 @@ WasmExtern >> type [
 WasmExtern >> withNativeDo: aBlock [
 	"Give the block a wasmtime_extern_t."
 
-	^ store library allocate: 32 during: [ :extern |
+	^ store library allocate: ExternSize during: [ :extern |
 			  extern uint8AtOffset: 0 put: self class kind.
-			  LibC memCopy: native to: extern + 8 size: native size.
+			  LibC memCopy: native to: extern + ExternContent size: native size.
 			  aBlock value: extern ]
 ]

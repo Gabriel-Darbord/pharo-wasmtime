@@ -27,6 +27,9 @@ Class {
 		'externs',
 		'nativeAddress'
 	],
+	#pools : [
+		'WasmLayout'
+	],
 	#category : 'Wasmtime-Running',
 	#package : 'Wasmtime',
 	#tag : 'Running'
@@ -68,7 +71,7 @@ WasmInstance >> findExtern: aName [
 
 	^ store evaluate: [
 			  store library withCString: aName do: [ :name |
-					  store library allocate: 32 during: [ :extern |
+					  store library allocate: ExternSize during: [ :extern |
 							  (store library test: #wasmtime_instance_export_get with: {
 									   store context.
 									   nativeAddress.

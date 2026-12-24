@@ -18,6 +18,9 @@ Class {
 		'module',
 		'native'
 	],
+	#pools : [
+		'WasmLayout'
+	],
 	#category : 'Wasmtime-Running',
 	#package : 'Wasmtime',
 	#tag : 'Running'
@@ -55,7 +58,7 @@ WasmInstantiation >> outcomeFor: aFailure [
 { #category : 'private' }
 WasmInstantiation >> readResult [
 
-	native := future buffer copyFrom: 17 to: 32
+	native := future buffer copyFrom: 17 to: 16 + InstanceSize
 ]
 
 { #category : 'private' }
@@ -69,7 +72,7 @@ WasmInstantiation >> start [
 	"The memory holds the two addresses of the future, and 16 bytes for the instance."
 
 	| buffer |
-	buffer := self newFutureOfSize: 16.
+	buffer := self newFutureOfSize: InstanceSize.
 	future address: (store library call: #wasmtime_linker_instantiate_async with: {
 				 linker.
 				 store context.

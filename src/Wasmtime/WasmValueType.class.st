@@ -20,6 +20,9 @@ Class {
 		'name',
 		'kind'
 	],
+	#pools : [
+		'WasmLayout'
+	],
 	#classInstVars : [
 		'byName'
 	],
@@ -63,7 +66,7 @@ WasmValueType class >> named: aName [
 WasmValueType class >> readFrom: anAddress library: aLibrary [
 	"The type that a wasm_valtype_t of C describes."
 
-	^ aLibrary allocate: 32 during: [ :details |
+	^ aLibrary allocate: ValueTypeSize during: [ :details |
 			  aLibrary call: #wasmtime_valtype_new with: {
 					  anAddress.
 					  details }.
@@ -74,8 +77,8 @@ WasmValueType class >> readFrom: anAddress library: aLibrary [
 					  ifTrue: [ self named: (#( i32 i64 f32 f64 v128 ) at: kind + 1) ]
 					  ifFalse: [
 							  WasmReferenceType
-								  to: (WasmReferenceType heapKinds at: (details uint8AtOffset: 16) + 1)
-								  isNullable: (details uint8AtOffset: 8) ~= 0 ] ] ensure: [ aLibrary call: #wasmtime_valtype_delete with: { details } ] ]
+								  to: (WasmReferenceType heapKinds at: (details uint8AtOffset: ValueTypeHeapKind) + 1)
+								  isNullable: (details uint8AtOffset: ValueTypeNullable) ~= 0 ] ] ensure: [ aLibrary call: #wasmtime_valtype_delete with: { details } ] ]
 ]
 
 { #category : 'reading' }
@@ -84,7 +87,7 @@ WasmValueType class >> readValueAt: anAddress offset: anOffset in: aStore [
 
 	| kind start |
 	kind := anAddress uint8AtOffset: anOffset.
-	start := anOffset + 8.
+	start := anOffset + ValueContent.
 	kind = 0 ifTrue: [ ^ anAddress int32AtOffset: start ].
 	kind = 1 ifTrue: [ ^ WasmIntegerType readInt64At: anAddress offset: start ].
 	kind = 2 ifTrue: [ ^ anAddress float32AtOffset: start ].
@@ -137,7 +140,7 @@ WasmValueType >> name [
 WasmValueType >> newNativeFrom: anEngine [
 	"A new wasm_valtype_t, which belongs to the one who asked."
 
-	^ anEngine library allocate: 32 during: [ :details |
+	^ anEngine library allocate: ValueTypeSize during: [ :details |
 			  self writeDetailsTo: details.
 			  anEngine library call: #wasmtime_valtype_to_wasm with: {
 					  anEngine address.

@@ -12,6 +12,9 @@ Example:
 Class {
 	#name : 'WasmTable',
 	#superclass : 'WasmExtern',
+	#pools : [
+		'WasmLayout'
+	],
 	#category : 'Wasmtime-Running',
 	#package : 'Wasmtime',
 	#tag : 'Running'
@@ -24,7 +27,7 @@ WasmTable class >> in: aStore type: aType value: anObject [
 	| library |
 	library := aStore library.
 	^ aStore evaluate: [
-			  library allocate: 64 during: [ :native |
+			  library allocate: ValueSize + TableSize during: [ :native |
 					  [
 						  aType element
 							  write: anObject
@@ -38,9 +41,9 @@ WasmTable class >> in: aStore type: aType value: anObject [
 											  aStore context.
 											  nativeType.
 											  native.
-											  (native + 32) }
+											  (native + ValueSize) }
 									  orSignal: WasmLimitError ] ] ensure: [ library call: #wasmtime_val_unroot with: { native } ].
-					  self in: aStore native: (native copyFrom: 33 to: 56) ] ]
+					  self in: aStore native: (native copyFrom: ValueSize + 1 to: ValueSize + TableSize) ] ]
 ]
 
 { #category : 'accessing' }
@@ -61,7 +64,7 @@ WasmTable >> at: anIndex [
 
 	self checkIndex: anIndex.
 	^ store evaluate: [
-			  store library allocate: 32 during: [ :result |
+			  store library allocate: ValueSize during: [ :result |
 					  store library call: #wasmtime_table_get with: {
 							  store context.
 							  nativeAddress.
@@ -113,9 +116,9 @@ WasmTable >> growBy: aNumber with: anObject [
 						  nativeAddress.
 						  aNumber.
 						  value.
-						  (value + 32) }
+						  (value + ValueSize) }
 				  orSignal: WasmLimitError.
-			  value uint64AtOffset: 32 ]
+			  value uint64AtOffset: ValueSize ]
 ]
 
 { #category : 'accessing' }
@@ -139,7 +142,7 @@ WasmTable >> withNativeElement: anObject do: aBlock [
 	| element |
 	element := self type element.
 	^ store evaluate: [
-			  store library allocate: 40 during: [ :value |
+			  store library allocate: ValueSize + 8 during: [ :value |
 					  [
 						  element
 							  write: anObject

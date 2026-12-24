@@ -30,6 +30,9 @@ Class {
 		'callbacks',
 		'defaultEngine'
 	],
+	#pools : [
+		'WasmLayout'
+	],
 	#classInstVars : [
 		'current',
 		'currentLock',
@@ -99,8 +102,8 @@ WasmRuntime >> call: aTicket caller: aCaller arguments: arguments results: resul
 		arguments: arguments
 		results: results.
 	continuation pointerAtOffset: 0 put: (self callbackNamed: #resume).
-	continuation uint64AtOffset: 8 put: (self ticketFor: call number in: store number).
-	continuation uint64AtOffset: 16 put: 0
+	continuation uint64AtOffset: ContinuationEnvironment put: (self ticketFor: call number in: store number).
+	continuation uint64AtOffset: ContinuationFinalizer put: 0
 ]
 
 { #category : 'accessing' }

@@ -14,6 +14,9 @@ Class {
 	#instVars : [
 		'limit'
 	],
+	#pools : [
+		'WasmLayout'
+	],
 	#category : 'Wasmtime-Types',
 	#package : 'Wasmtime',
 	#tag : 'Types'
@@ -52,5 +55,5 @@ WasmIntegerType >> write: anObject to: anAddress offset: anOffset in: aStore [
 
 	(self includes: anObject) ifFalse: [ ^ self refuse: anObject ].
 	anAddress uint8AtOffset: anOffset put: kind.
-	anAddress int64AtOffset: anOffset + 8 put: (self signed: anObject)
+	anAddress int64AtOffset: anOffset + ValueContent put: (self signed: anObject)
 ]

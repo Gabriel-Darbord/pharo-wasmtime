@@ -8,6 +8,9 @@ Example:
 Class {
 	#name : 'WasmScriptFunctionType',
 	#superclass : 'WasmFunctionType',
+	#pools : [
+		'WasmLayout'
+	],
 	#category : 'Wasmtime-Development-Suite',
 	#package : 'Wasmtime-Development',
 	#tag : 'Suite'
@@ -27,13 +30,13 @@ WasmScriptFunctionType >> read: aCount valuesAt: anAddress offset: anOffset in: 
 
 	^ (1 to: aCount) collect: [ :index |
 			  | start kind |
-			  start := index - 1 * 32 + anOffset.
+			  start := index - 1 * ValueSize + anOffset.
 			  kind := anAddress uint8AtOffset: start.
 			  kind = 2
-				  ifTrue: [ anAddress uint32AtOffset: start + 8 ]
+				  ifTrue: [ anAddress uint32AtOffset: start + ValueContent ]
 				  ifFalse: [
 						  kind = 3
-							  ifTrue: [ anAddress uint64AtOffset: start + 8 ]
+							  ifTrue: [ anAddress uint64AtOffset: start + ValueContent ]
 							  ifFalse: [ WasmValueType readValueAt: anAddress offset: start in: aStore ] ] ]
 ]
 
@@ -42,12 +45,12 @@ WasmScriptFunctionType >> write: aCollection as: types to: anAddress offset: anO
 
 	types withIndexDo: [ :type :index |
 			| start value |
-			start := index - 1 * 32 + anOffset.
+			start := index - 1 * ValueSize + anOffset.
 			value := aCollection at: index.
 			(#( 2 3 ) includes: type kind)
 				ifTrue: [
 						anAddress uint8AtOffset: start put: type kind.
-						anAddress uint64AtOffset: start + 8 put: value ]
+						anAddress uint64AtOffset: start + ValueContent put: value ]
 				ifFalse: [
 						type
 							write: value

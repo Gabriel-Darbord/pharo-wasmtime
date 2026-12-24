@@ -23,6 +23,9 @@ Class {
 		'heapKind',
 		'isNullable'
 	],
+	#pools : [
+		'WasmLayout'
+	],
 	#category : 'Wasmtime-Types',
 	#package : 'Wasmtime',
 	#tag : 'Types'
@@ -45,10 +48,10 @@ WasmReferenceType class >> heapKinds [
 WasmReferenceType class >> readValueOfKind: aKind at: anAddress offset: anOffset in: aStore [
 	"A null reference has no store. An object of Pharo has a ticket, and only an object that the module made itself has none."
 
-	(anAddress uint64AtOffset: anOffset + 8) = 0 ifTrue: [ ^ nil ].
-	aKind = 5 ifTrue: [ ^ WasmFunction in: aStore native: (anAddress copyFrom: anOffset + 9 to: anOffset + 32) ].
-	aKind = 6 ifTrue: [ (aStore objectReferredAt: anAddress + (anOffset + 8)) ifNotNil: [ :object | ^ object ] ].
-	aKind = 7 ifTrue: [ (aStore smallIntegerReferredAt: anAddress + (anOffset + 8)) ifNotNil: [ :integer | ^ integer ] ].
+	(anAddress uint64AtOffset: anOffset + ValueContent) = 0 ifTrue: [ ^ nil ].
+	aKind = 5 ifTrue: [ ^ WasmFunction in: aStore native: (anAddress copyFrom: anOffset + ValueContent + 1 to: anOffset + ValueSize) ].
+	aKind = 6 ifTrue: [ (aStore objectReferredAt: anAddress + (anOffset + ValueContent)) ifNotNil: [ :object | ^ object ] ].
+	aKind = 7 ifTrue: [ (aStore smallIntegerReferredAt: anAddress + (anOffset + ValueContent)) ifNotNil: [ :integer | ^ integer ] ].
 	^ WasmReference in: aStore readFrom: anAddress + anOffset
 ]
 
@@ -144,7 +147,7 @@ WasmReferenceType >> write: anObject to: anAddress offset: anOffset in: aStore [
 	anAddress uint8AtOffset: anOffset put: self valueKind.
 	anObject ifNil: [
 			isNullable ifFalse: [ ^ self refuse: anObject ].
-			^ anAddress uint64AtOffset: anOffset + 8 put: 0 ].
+			^ anAddress uint64AtOffset: anOffset + ValueContent put: 0 ].
 	self isForFunctions ifTrue: [
 			^ self
 				  writeFunction: anObject
@@ -157,10 +160,10 @@ WasmReferenceType >> write: anObject to: anAddress offset: anOffset in: aStore [
 				  to: anAddress
 				  offset: anOffset
 				  in: aStore ].
-	self isForObjectsOfPharo ifTrue: [ ^ aStore refer: anObject at: anAddress + (anOffset + 8) ].
+	self isForObjectsOfPharo ifTrue: [ ^ aStore refer: anObject at: anAddress + (anOffset + ValueContent) ].
 	(self isForExceptions not and: [ anObject isInteger and: [ anObject between: (2 ** 30) negated and: 2 ** 31 - 1 ] ]) ifFalse: [
 		^ self refuse: anObject ].
-	aStore referToSmallInteger: anObject at: anAddress + (anOffset + 8)
+	aStore referToSmallInteger: anObject at: anAddress + (anOffset + ValueContent)
 ]
 
 { #category : 'private' }
@@ -169,8 +172,8 @@ WasmReferenceType >> writeDetailsTo: anAddress [
 	(heapKind beginsWith: 'concrete') ifTrue: [
 		WasmArgumentError signal: ('The type {1} is made by a module, and cannot be made here.' format: { name }) ].
 	super writeDetailsTo: anAddress.
-	anAddress uint8AtOffset: 8 put: isNullable asBit.
-	anAddress uint8AtOffset: 16 put: (self class heapKinds indexOf: heapKind) - 1
+	anAddress uint8AtOffset: ValueTypeNullable put: isNullable asBit.
+	anAddress uint8AtOffset: ValueTypeHeapKind put: (self class heapKinds indexOf: heapKind) - 1
 ]
 
 { #category : 'writing' }
@@ -178,14 +181,14 @@ WasmReferenceType >> writeFunction: anObject to: anAddress offset: anOffset in: 
 
 	(anObject isKindOf: WasmFunction) ifFalse: [ ^ self refuse: anObject ].
 	anObject checkStore: aStore.
-	anObject writeNativeTo: anAddress offset: anOffset + 8
+	anObject writeNativeTo: anAddress offset: anOffset + ValueContent
 ]
 
 { #category : 'writing' }
 WasmReferenceType >> writeReference: aReference to: anAddress offset: anOffset in: aStore [
 
 	aReference valueKind = self valueKind ifFalse: [
-			self isForObjectsOfPharo ifTrue: [ ^ aStore refer: aReference at: anAddress + (anOffset + 8) ].
+			self isForObjectsOfPharo ifTrue: [ ^ aStore refer: aReference at: anAddress + (anOffset + ValueContent) ].
 			^ self refuse: aReference ].
 	aReference checkStore: aStore.
 	aReference copyTo: anAddress + anOffset

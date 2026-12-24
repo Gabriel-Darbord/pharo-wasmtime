@@ -43,6 +43,9 @@ Class {
 		'errorOutput',
 		'outputLimit'
 	],
+	#pools : [
+		'WasmLayout'
+	],
 	#category : 'Wasmtime-Programs',
 	#package : 'Wasmtime',
 	#tag : 'Programs'
@@ -116,7 +119,7 @@ WasmProgram >> fill: aNativeConfiguration library: aLibrary [
 							names.
 							values } ] ].
 	aLibrary withBytes: input do: [ :bytes |
-			aLibrary allocate: 16 during: [ :vector |
+			aLibrary allocate: VectorSize during: [ :vector |
 					aLibrary call: #wasm_byte_vec_new with: {
 							vector.
 							input size.

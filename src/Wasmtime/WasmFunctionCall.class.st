@@ -22,6 +22,9 @@ Class {
 		'results',
 		'type'
 	],
+	#pools : [
+		'WasmLayout'
+	],
 	#category : 'Wasmtime-Running',
 	#package : 'Wasmtime',
 	#tag : 'Running'
@@ -34,6 +37,12 @@ WasmFunctionCall class >> function: aFunction arguments: aCollection [
 		  store: aFunction store;
 		  function: aFunction arguments: aCollection;
 		  yourself
+]
+
+{ #category : 'private' }
+WasmFunctionCall >> argumentOffset [
+
+	^ 16 + FunctionSize
 ]
 
 { #category : 'initialization' }
@@ -69,31 +78,31 @@ WasmFunctionCall >> result [
 { #category : 'private' }
 WasmFunctionCall >> resultOffset [
 
-	^ type parameters size * 32 + 32
+	^ type parameters size * ValueSize + self argumentOffset
 ]
 
 { #category : 'private' }
 WasmFunctionCall >> start [
-	"The memory holds the two addresses of the future, 16 bytes for the function, then 32 for each argument and each result."
+	"The memory holds the two addresses of the future in 16 bytes, then the function, each argument and each result."
 
 	| buffer library argumentCount |
 	library := store library.
 	argumentCount := type parameters size.
-	buffer := self newFutureOfSize: argumentCount + type results size * 32 + 16.
+	buffer := self newFutureOfSize: argumentCount + type results size * ValueSize + FunctionSize.
 	function writeNativeTo: buffer offset: 16.
 	[
 		type
 			writeArguments: arguments
 			to: buffer
-			offset: 32
+			offset: self argumentOffset
 			in: store.
 		future address: (library call: #wasmtime_func_call_async with: {
 					 store context.
 					 (buffer + 16).
-					 (buffer + 32).
+					 (buffer + self argumentOffset).
 					 argumentCount.
 					 (buffer + self resultOffset).
 					 type results size.
 					 buffer.
-					 (buffer + 8) }) ] ensure: [ type releaseArgumentsAt: buffer offset: 32 library: library ]
+					 (buffer + 8) }) ] ensure: [ type releaseArgumentsAt: buffer offset: self argumentOffset library: library ]
 ]

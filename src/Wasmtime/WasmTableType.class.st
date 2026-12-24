@@ -20,6 +20,9 @@ Class {
 		'maximum',
 		'is64'
 	],
+	#pools : [
+		'WasmLayout'
+	],
 	#category : 'Wasmtime-Types',
 	#package : 'Wasmtime',
 	#tag : 'Types'
@@ -101,9 +104,9 @@ WasmTableType >> withNativeFrom: anEngine do: aBlock [
 
 	| library native |
 	library := anEngine library.
-	native := library allocate: 8 during: [ :limits |
+	native := library allocate: LimitsSize during: [ :limits |
 			          limits uint32AtOffset: 0 put: minimum.
-			          limits uint32AtOffset: 4 put: (maximum ifNil: [ 16rFFFFFFFF ]).
+			          limits uint32AtOffset: LimitsMaximum put: (maximum ifNil: [ 16rFFFFFFFF ]).
 			          library call: #wasm_tabletype_new with: {
 					          (element newNativeFrom: anEngine).
 					          limits } ].

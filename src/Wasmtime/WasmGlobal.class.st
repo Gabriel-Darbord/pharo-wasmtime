@@ -13,6 +13,9 @@ The module can have made it a constant. To change it then signals a WasmError.
 Class {
 	#name : 'WasmGlobal',
 	#superclass : 'WasmExtern',
+	#pools : [
+		'WasmLayout'
+	],
 	#category : 'Wasmtime-Running',
 	#package : 'Wasmtime',
 	#tag : 'Running'
@@ -25,7 +28,7 @@ WasmGlobal class >> in: aStore type: aType value: anObject [
 	| library |
 	library := aStore library.
 	^ aStore evaluate: [
-			  library allocate: 64 during: [ :native |
+			  library allocate: ValueSize + GlobalSize during: [ :native |
 					  [
 						  aType content
 							  write: anObject
@@ -37,8 +40,8 @@ WasmGlobal class >> in: aStore type: aType value: anObject [
 										  aStore context.
 										  nativeType.
 										  native.
-										  (native + 32) } ] ] ensure: [ library call: #wasmtime_val_unroot with: { native } ].
-					  self in: aStore native: (native copyFrom: 33 to: 56) ] ]
+										  (native + ValueSize) } ] ] ensure: [ library call: #wasmtime_val_unroot with: { native } ].
+					  self in: aStore native: (native copyFrom: ValueSize + 1 to: ValueSize + GlobalSize) ] ]
 ]
 
 { #category : 'accessing' }
@@ -65,7 +68,7 @@ WasmGlobal >> value: anObject [
 	| content |
 	content := self type content.
 	store evaluate: [
-			store library allocate: 32 during: [ :value |
+			store library allocate: ValueSize during: [ :value |
 					[
 						content
 							write: anObject
@@ -83,7 +86,7 @@ WasmGlobal >> valueFrom: aBlock [
 	"The block gets the address of a wasmtime_val_t with my value. It is freed afterwards."
 
 	^ store evaluate: [
-			  store library allocate: 32 during: [ :result |
+			  store library allocate: ValueSize during: [ :result |
 					  store library call: #wasmtime_global_get with: {
 							  store context.
 							  nativeAddress.

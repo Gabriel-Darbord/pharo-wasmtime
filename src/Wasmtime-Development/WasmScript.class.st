@@ -308,7 +308,7 @@ WasmScript >> newModule: aDictionary [
 	| file bytes |
 	file := folder / (aDictionary at: 'binary_filename' ifAbsent: [ aDictionary at: 'filename' ]).
 	bytes := file binaryReadStreamDo: [ :stream | stream upToEnd ].
-	file extension = 'wat' ifTrue: [ bytes := WasmModule bytesFromEncodedText: bytes ].
+	file extension = 'wat' ifTrue: [ bytes := WasmModule bytesFromEncodedText: bytes library: self engine library ].
 	^ WasmModule fromBytes: bytes engine: self engine
 ]
 

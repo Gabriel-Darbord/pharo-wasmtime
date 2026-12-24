@@ -16,6 +16,9 @@ Example:
 Class {
 	#name : 'WasmMemoryHostFunction',
 	#superclass : 'WasmHostFunction',
+	#pools : [
+		'WasmLayout'
+	],
 	#category : 'Wasmtime-Running',
 	#package : 'Wasmtime',
 	#tag : 'Running'
@@ -32,7 +35,7 @@ WasmMemoryHostFunction >> memoryOf: aCaller in: aStore [
 
 	| library |
 	library := aStore library.
-	^ library allocate: 32 during: [ :extern |
+	^ library allocate: ExternSize during: [ :extern |
 			  library withCString: 'memory' do: [ :name |
 					  (library test: #wasmtime_caller_export_get with: {
 							   aCaller.

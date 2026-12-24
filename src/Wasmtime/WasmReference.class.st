@@ -21,6 +21,9 @@ Class {
 		'store',
 		'handle'
 	],
+	#pools : [
+		'WasmLayout'
+	],
 	#category : 'Wasmtime-Running',
 	#package : 'Wasmtime',
 	#tag : 'Running'
@@ -58,11 +61,11 @@ WasmReference >> exceptionValues [
 
 	| library exception |
 	library := store library.
-	exception := handle address + 8.
+	exception := handle address + ValueContent.
 	^ (1 to: (library call: #wasmtime_exnref_field_count with: {
 				    store context.
 				    exception })) collect: [ :index |
-			  library allocate: 32 during: [ :value |
+			  library allocate: ValueSize during: [ :value |
 					  library check: #wasmtime_exnref_field with: {
 							  store context.
 							  exception.
@@ -78,7 +81,7 @@ WasmReference >> is: aName [
 			  store evaluate: [
 					  store library test: aName with: {
 							  store context.
-							  (handle address + 8) } ] ]
+							  (handle address + ValueContent) } ] ]
 ]
 
 { #category : 'testing' }
@@ -110,7 +113,7 @@ WasmReference >> store: aStore readFrom: anAddress [
 
 	| cell |
 	store := aStore.
-	cell := ExternalAddress allocate: 32.
+	cell := ExternalAddress allocate: ValueSize.
 	store library call: #wasmtime_val_clone with: {
 			anAddress.
 			cell }.

@@ -34,20 +34,21 @@ Class {
 		'imports',
 		'exports'
 	],
+	#pools : [
+		'WasmLayout'
+	],
 	#category : 'Wasmtime-Modules',
 	#package : 'Wasmtime',
 	#tag : 'Modules'
 }
 
 { #category : 'converting' }
-WasmModule class >> bytesFromEncodedText: aByteArray [
+WasmModule class >> bytesFromEncodedText: aByteArray library: aLibrary [
 	"The same, for a text in UTF-8. Wasmtime checks the encoding."
 
-	| library |
-	library := WasmRuntime current library.
-	^ library withBytes: aByteArray do: [ :text |
-			  library takeBytesFrom: [ :result |
-					  library
+	^ aLibrary withBytes: aByteArray do: [ :text |
+			  aLibrary takeBytesFrom: [ :result |
+					  aLibrary
 						  check: #wasmtime_wat2wasm
 						  with: {
 								  text.
@@ -60,7 +61,7 @@ WasmModule class >> bytesFromEncodedText: aByteArray [
 WasmModule class >> bytesFromText: aString [
 	"Translate a module from its text form to its binary form."
 
-	^ self bytesFromEncodedText: aString utf8Encoded asByteArray
+	^ self bytesFromEncodedText: aString utf8Encoded library: WasmRuntime current library
 ]
 
 { #category : 'instance creation' }
@@ -127,7 +128,7 @@ WasmModule class >> fromFile: aFile engine: anEngine [
 
 	| bytes |
 	bytes := aFile asFileReference binaryReadStreamDo: [ :stream | stream upToEnd ].
-	(self isBinary: bytes) ifFalse: [ bytes := self bytesFromEncodedText: bytes ].
+	(self isBinary: bytes) ifFalse: [ bytes := self bytesFromEncodedText: bytes library: anEngine library ].
 	^ self fromBytes: bytes engine: anEngine
 ]
 
@@ -141,7 +142,7 @@ WasmModule class >> fromText: aString [
 { #category : 'instance creation' }
 WasmModule class >> fromText: aString engine: anEngine [
 
-	^ self fromBytes: (self bytesFromText: aString) engine: anEngine
+	^ self fromBytes: (self bytesFromEncodedText: aString utf8Encoded library: anEngine library) engine: anEngine
 ]
 
 { #category : 'testing' }
@@ -398,7 +399,7 @@ WasmModule >> saveCompiledTo: aFile [
 { #category : 'private' }
 WasmModule >> withVectorFrom: aName releasedBy: aReleaser do: aBlock [
 
-	^ self library allocate: 16 during: [ :vector |
+	^ self library allocate: VectorSize during: [ :vector |
 			  self library call: aName with: {
 					  self address.
 					  vector }.

@@ -29,6 +29,9 @@ Class {
 		'loaderHandle',
 		'functions'
 	],
+	#pools : [
+		'WasmLayout'
+	],
 	#classInstVars : [
 		'path'
 	],
@@ -193,7 +196,7 @@ WasmLibrary >> addressesOfVector: anAddress [
 	"The addresses that a vector such as wasm_valtype_vec_t holds."
 
 	| data |
-	data := anAddress pointerAtOffset: 8.
+	data := anAddress pointerAtOffset: VectorData.
 	^ (1 to: (anAddress uint64AtOffset: 0)) collect: [ :index | data pointerAtOffset: (index - 1) * 8 ]
 ]
 
@@ -215,7 +218,7 @@ WasmLibrary >> bytesOfVector: anAddress [
 	| size |
 	size := anAddress uint64AtOffset: 0.
 	size = 0 ifTrue: [ ^ #[  ] ].
-	^ (anAddress pointerAtOffset: 8) copyFrom: 1 to: size
+	^ (anAddress pointerAtOffset: VectorData) copyFrom: 1 to: size
 ]
 
 { #category : 'calling' }
@@ -387,7 +390,7 @@ WasmLibrary >> stringOfVector: anAddress [
 WasmLibrary >> takeBytesFrom: aBlock [
 	"The block has a wasm_byte_vec_t filled at the address that it gets. Answer its bytes, and free them."
 
-	^ self allocate: 16 during: [ :vector |
+	^ self allocate: VectorSize during: [ :vector |
 			  aBlock value: vector.
 			  [ self bytesOfVector: vector ] ensure: [ self call: #wasm_byte_vec_delete with: { vector } ] ]
 ]
