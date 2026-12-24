@@ -80,7 +80,22 @@ instance := (WasmComponent fromText: '(component
   not promise them.
 - A `string` is copied, and so is each other value. A component never sees the
   memory of Pharo.
-- Wasmtime reads at most 128 MiB for the values of one call. More is a `WasmTrap`
-  with the code `#hostcallFuelExhausted`.
 - `future`, `stream` and `error-context` belong to the asynchronous part of the
   component model. A component that uses them is refused when it is compiled.
+
+## Large data
+
+A component can give at most 128 MiB at once, as Wasmtime counts it. More is a
+`WasmTrap` with the code `#hostcallFuelExhausted`.
+
+- Each value in a list or a tuple counts 48 bytes, even a `u8`. So a `list<u8>` that a
+  component gives has at most 2,796,202 bytes.
+- A field of a record counts 72 bytes and the length of its name. A list of large
+  records stops much earlier than a list of numbers.
+- A `string` counts its bytes in the memory of the component. In a list, it counts the
+  48 bytes as well.
+- What Pharo gives to a component is not counted.
+
+For a larger file or image, let the component give it in pieces: with a function that
+takes a position and a size, or with a resource that has a method to read the next
+piece. A program of WASI can also write it to a file in a folder that you give.

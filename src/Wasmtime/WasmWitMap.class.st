@@ -99,29 +99,33 @@ WasmWitMap >> valueType [
 
 { #category : 'writing' }
 WasmWitMap >> write: anObject to: anAddress offset: anOffset with: aTransfer [
+	"Another process can add entries while I write, and C has a fixed number of places. So I copy the entries first."
 
-	| entries index |
+	| pairs entries |
 	anObject isDictionary ifFalse: [ ^ self refuse: anObject ].
+	pairs := Array
+		         new: anObject size
+		         streamContents: [ :stream | anObject keysAndValuesDo: [ :key :value | stream nextPut: key -> value ] ].
 	entries := aTransfer
 		           newVector: #wasmtime_component_valmap_new_uninit
-		           of: anObject size
+		           of: pairs size
 		           kind: self valueKind
 		           at: anAddress
 		           offset: anOffset.
-	index := 0.
-	anObject keysAndValuesDo: [ :key :value |
+	pairs withIndexDo: [ :pair :index |
+			| start |
+			start := index - 1 * MapEntrySize.
 			[
 				keyType
-					write: key
+					write: pair key
 					to: entries
-					offset: index * MapEntrySize
+					offset: start
 					with: aTransfer.
 				valueType
-					write: value
+					write: pair value
 					to: entries
-					offset: index * MapEntrySize + MapEntryValue
+					offset: start + MapEntryValue
 					with: aTransfer ]
 				on: WasmValueError
-				do: [ :error | error passFrom: ('key {1}' format: { (key printString truncateWithElipsisTo: 40) }) ].
-			index := index + 1 ]
+				do: [ :error | error passFrom: ('key {1}' format: { (pair key printString truncateWithElipsisTo: 40) }) ] ]
 ]

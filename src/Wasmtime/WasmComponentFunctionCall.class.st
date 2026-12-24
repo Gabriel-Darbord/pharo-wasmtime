@@ -46,9 +46,10 @@ WasmComponentFunctionCall class >> function: aFunction arguments: aCollection [
 
 { #category : 'initialization' }
 WasmComponentFunctionCall >> function: aFunction arguments: aCollection [
+	"The copy keeps its size, which says where the results are in the memory of the call."
 
 	function := aFunction.
-	arguments := aCollection
+	arguments := aCollection asArray
 ]
 
 { #category : 'private' }

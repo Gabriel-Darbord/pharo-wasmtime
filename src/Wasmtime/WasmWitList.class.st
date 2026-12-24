@@ -76,13 +76,16 @@ WasmWitList >> valueKind [
 
 { #category : 'writing' }
 WasmWitList >> write: anObject to: anAddress offset: anOffset with: aTransfer [
+	"Another process can add elements while I write, and C has a fixed number of places. So I copy the list first."
 
+	| elements |
 	(anObject isCollection and: [ anObject isSequenceable ]) ifFalse: [ ^ self refuse: anObject ].
+	elements := Array new: anObject size streamContents: [ :stream | anObject do: [ :each | stream nextPut: each ] ].
 	element
-		writeList: anObject
+		writeList: elements
 		to: (aTransfer
 				 newVector: #wasmtime_component_vallist_new_uninit
-				 of: anObject size
+				 of: elements size
 				 kind: self valueKind
 				 at: anAddress
 				 offset: anOffset)

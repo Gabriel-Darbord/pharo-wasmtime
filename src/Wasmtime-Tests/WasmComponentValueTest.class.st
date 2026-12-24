@@ -159,6 +159,26 @@ WasmComponentValueTest >> testIntegers [
 ]
 
 { #category : 'tests' }
+WasmComponentValueTest >> testLimitOfAnAnswer [
+	"Wasmtime counts 48 bytes for each value in a list, and stops at 128 MiB. Pharo can give more than a component can."
+
+	| component most |
+	component := WasmComponent fromText: '(component
+	(core module $code
+		(memory (export "memory") 100)
+		(func (export "make") (param i32) (result i32) (i32.store (i32.const 4) (local.get 0)) (i32.const 0)))
+	(core instance $code (instantiate $code))
+	(func (export "make") (param "size" u32) (result (list u8))
+		(canon lift (core func $code "make") (memory (core memory $code "memory")))))'.
+	most := 128 * 1024 * 1024 // 48.
+	self assert: ((component instantiate at: 'make') value: most) size equals: most.
+	self
+		should: [ (component instantiate at: 'make') value: most + 1 ]
+		raise: WasmTrap
+		withExceptionDo: [ :error | self assert: error code equals: #hostcallFuelExhausted ]
+]
+
+{ #category : 'tests' }
 WasmComponentValueTest >> testList [
 
 	| echo |
@@ -181,6 +201,17 @@ WasmComponentValueTest >> testListOfBytes [
 			(ByteArray new: 100000 withAll: 7) }.
 	self assert: (echo value: #( 1 2 )) equals: #[ 1 2 ].
 	self assert: echo refuses: #( 1 256 ) saying: 'element 2: 256 is not a value of type u8'
+]
+
+{ #category : 'tests' }
+WasmComponentValueTest >> testListThatGrows [
+	"The component gets what is there when the list is copied, and nothing is written after the end of the memory in C."
+
+	| list back |
+	list := WasmGrowingList withAll: (1 to: 10).
+	back := (self echoOf: '(list u32)') value: list.
+	self assert: (back first: 10) equals: (1 to: 10) asArray.
+	self assert: (back allButFirst: 10) asSet asArray equals: #( 0 )
 ]
 
 { #category : 'tests' }
@@ -207,6 +238,17 @@ WasmComponentValueTest >> testMap [
 				('b' -> 2) } asDictionary }.
 	self assert: echo refuses: { ('a' -> 'b') } asDictionary saying: 'key ''a'': ''b'' is not a value of type u32'.
 	self assert: echo refuses: { (5 -> 1) } asDictionary saying: '5 is not a value of type string'
+]
+
+{ #category : 'tests' }
+WasmComponentValueTest >> testMapThatGrows [
+
+	| map back |
+	map := WasmGrowingDictionary new.
+	map at: 'first' put: 1.
+	back := (self echoOf: '(map string u32)') value: map.
+	self assert: (back at: 'first') equals: 1.
+	self assert: (back at: '1') equals: 0
 ]
 
 { #category : 'tests' }

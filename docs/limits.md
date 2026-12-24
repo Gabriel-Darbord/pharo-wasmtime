@@ -112,8 +112,11 @@ store := WasmStore new timeLimit: 100 milliSeconds; yourself.
 
 Three limits are those of Wasmtime, and cannot be changed:
 
-- the values of one call have at most 128 MiB. More is a `WasmTrap` with the code
-  `#hostcallFuelExhausted`
+- what a component gives at once, as the result of a call or as the arguments of a
+  function of Pharo, has at most 128 MiB. Wasmtime counts 48 bytes for each value in
+  a list. So a `list<u8>` stops at about 2.8 million bytes, and a `string` at 128 MiB.
+  More is a `WasmTrap` with the code `#hostcallFuelExhausted`. What Pharo gives to a
+  component is not counted. See [Large data](component-values.md#large-data)
 - a store has at most 100,000 resources of components at the same time
 - a program of WASI 0.2 writes its outputs to a temporary file, and `memoryLimit:`
   does not bound it. The time limit does.
