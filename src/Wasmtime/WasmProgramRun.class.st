@@ -1,12 +1,12 @@
 "
 I am one run of a WASI program: what it wrote, and how it ended.
 
-Wasmtime does most of WASI. Three functions are mine, because the image would stop with the program, or could not limit it:
+Wasmtime does the files, the clocks and the random numbers: see WasmSystemFunction. Three functions are mine:
 - fd_write, for the two outputs. Wasmtime would call Pharo from another thread, which the VM does not survive.
 - poll_oneoff, with which a program sleeps. The other processes of Pharo go on, and the time limit holds.
-- random_get, which can fill the whole memory. The time limit is looked at after each call.
+- proc_exit, with which a program ends itself. Wasmtime takes only a status below 126.
 
-What is not for the outputs goes back to Wasmtime. It needs a module that exports the memory of the program, and that is the small module of #systemText.
+What fd_write writes to other files goes back to Wasmtime.
 
 Example:
 
@@ -24,7 +24,7 @@ Instance variables:
 - output: the binary stream of the standard output
 - errorOutput: the binary stream of the standard error output
 - writtenSize: how many bytes the program wrote on both
-- systems: the instance of the small module, for each memory
+- systems: the instance of the small module of WasmSystemFunction, for each memory
 - status: the number that the program ended with, or nil while it runs
 "
 Class {
@@ -52,51 +52,45 @@ WasmProgramRun class >> of: aProgram in: aStore [
 		  yourself
 ]
 
-{ #category : 'accessing' }
-WasmProgramRun class >> systemText [
-	"The functions of WASI read and write the memory that their caller exports. Pharo exports none, so it calls them through this module, which gets the memory of the program and exports it again.
-	The function now needs 8 bytes for the answer. It takes the first ones, and puts back what was there."
+{ #category : 'functions' }
+WasmProgramRun >> call: aName with: someArguments in: memory [
+	"Call a function of WASI as if the program called it."
 
-	^ '(module
-	(import "wasi_snapshot_preview1" "fd_write" (func $write (param i32 i32 i32 i32) (result i32)))
-	(import "wasi_snapshot_preview1" "random_get" (func $random (param i32 i32) (result i32)))
-	(import "wasi_snapshot_preview1" "clock_time_get" (func $clock (param i32 i64 i32) (result i32)))
-	(import "program" "memory" (memory 0))
-	(export "memory" (memory 0))
-	(func (export "write") (param i32 i32 i32 i32) (result i32)
-		(call $write (local.get 0) (local.get 1) (local.get 2) (local.get 3)))
-	(func (export "random") (param i32 i32) (result i32)
-		(call $random (local.get 0) (local.get 1)))
-	(func (export "now") (param i32) (result i64) (local $kept i64)
-		(local.set $kept (i64.load (i32.const 0)))
-		(drop (call $clock (local.get 0) (i64.const 1) (i32.const 0)))
-		(i64.load (i32.const 0))
-		(i64.store (i32.const 0) (local.get $kept))))'
+	^ ((self systemFor: memory) at: aName) valueWithArguments: someArguments
 ]
 
 { #category : 'functions' }
 WasmProgramRun >> defineIn: someImports [
 
-	| system |
-	system := someImports systemName.
-	someImports at: system at: 'fd_write' withMemoryDo: [ :memory :file :table :count :sizeOffset |
-			self
-				write: (self unsigned: count)
-				partsAt: (self unsigned: table)
-				of: memory
-				on: file
-				sizeAt: (self unsigned: sizeOffset) ].
-	someImports at: system at: 'poll_oneoff' withMemoryDo: [ :memory :subscriptions :events :count :readyOffset |
-			self
-				waitFor: (self unsigned: count)
-				subscriptionsAt: (self unsigned: subscriptions)
-				of: memory
-				eventsAt: (self unsigned: events)
-				readyAt: (self unsigned: readyOffset) ].
+	WasmSystemFunction parameters keysDo: [ :name |
+		name = 'fd_write' ifFalse: [ someImports ofSystemAt: name put: (WasmSystemFunction named: name for: self) ] ].
+	self defineOwnIn: someImports
+]
+
+{ #category : 'functions' }
+WasmProgramRun >> defineOwnIn: someImports [
+
 	someImports
-		at: system
-		at: 'random_get'
-		withMemoryDo: [ :memory :offset :size | ((self systemFor: memory) at: 'random') value: offset value: size ]
+		ofSystemAt: 'fd_write' put: (WasmMemoryHostFunction
+				 block: [ :memory :file :table :count :sizeOffset |
+						 self
+							 write: (self unsigned: count)
+							 partsAt: (self unsigned: table)
+							 of: memory
+							 on: file
+							 sizeAt: (self unsigned: sizeOffset) ]
+				 type: nil);
+		ofSystemAt: 'poll_oneoff' put: (WasmMemoryHostFunction
+				 block: [ :memory :subscriptions :events :count :readyOffset |
+						 self
+							 waitFor: (self unsigned: count)
+							 subscriptionsAt: (self unsigned: subscriptions)
+							 of: memory
+							 eventsAt: (self unsigned: events)
+							 readyAt: (self unsigned: readyOffset) ]
+				 type: nil);
+		ofSystemAt: 'proc_exit'
+		put: (WasmHostFunction block: [ :number | (WasmExit new status: (self unsigned: number)) signal ] type: nil)
 ]
 
 { #category : 'accessing' }
@@ -171,7 +165,7 @@ WasmProgramRun >> maximumCount [
 WasmProgramRun >> nowOn: aClock from: memory [
 	"What the clock of WASI shows, in nanoseconds."
 
-	^ ((self systemFor: memory) at: 'now') value: aClock
+	^ self call: 'now' with: { aClock } in: memory
 ]
 
 { #category : 'accessing' }
@@ -272,7 +266,7 @@ WasmProgramRun >> store [
 
 { #category : 'private' }
 WasmProgramRun >> systemFor: memory [
-	"The instance of #systemText for this memory. Most programs never need it."
+	"The instance of WasmSystemFunction class>>#moduleText for this memory. A program that uses no file does not need it."
 
 	^ systems at: memory ifAbsentPut: [
 			  store engine systemModule instantiateIn: store with: [ :given |
@@ -313,11 +307,14 @@ WasmProgramRun >> write: count partsAt: aTable of: memory on: aFile sizeAt: aSiz
 
 	| parts stream size |
 	(aFile between: 1 and: 2) ifFalse: [
-			^ ((self systemFor: memory) at: 'write')
-				  value: aFile
-				  value: aTable
-				  value: count
-				  value: aSizeOffset ].
+			^ self
+				  call: 'fd_write'
+				  with: {
+						  aFile.
+						  aTable.
+						  count.
+						  aSizeOffset }
+				  in: memory ].
 	count > self maximumCount ifTrue: [ ^ self invalidArgument ].
 	parts := memory bytesAt: aTable size: count * 8.
 	size := (0 to: count - 1) inject: 0 into: [ :sum :index | sum + (parts uint32AtOffset: index * 8 + 4) ].

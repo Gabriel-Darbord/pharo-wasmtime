@@ -153,6 +153,19 @@ WasmProgramTest >> testFolderThatWasNotGiven [
 ]
 
 { #category : 'tests' }
+WasmProgramTest >> testFunctionGivenBeforeWasi [
+
+	| instance |
+	instance := (self moduleFrom: '(drop (call $random (i32.const 1000) (i32.const 3)))') instantiateWith: [ :given |
+			            given at: 'wasi_snapshot_preview1' at: 'random_get' withMemoryDo: [ :memory :offset :size |
+					            memory bytesAt: offset put: (ByteArray new: size withAll: 9).
+					            0 ].
+			            given addProgram: WasmProgram new ].
+	(instance at: '_start') value.
+	self assert: ((instance at: 'memory') bytesAt: 1000 size: 3) equals: #[ 9 9 9 ]
+]
+
+{ #category : 'tests' }
 WasmProgramTest >> testFunctionInPlaceOfWasi [
 	"A program with the random numbers of Pharo gives the same each time."
 
@@ -179,6 +192,16 @@ WasmProgramTest >> testInput [
 					  inputText: self wideText;
 					  yourself)) outputText
 		equals: self wideText
+]
+
+{ #category : 'tests' }
+WasmProgramTest >> testLargestStatus [
+	"Wasmtime takes no status above 125, and signals an error of its own."
+
+	#( -1 4294967295 200 200 ) pairsDo: [ :number :status |
+			| module |
+			module := self moduleFrom: ('(call $end (i32.const {1}))' format: { number }).
+			self assert: (module run: WasmProgram new) status equals: status ]
 ]
 
 { #category : 'tests' }
@@ -400,6 +423,43 @@ WasmProgramTest >> testTextThatCannotBeGiven [
 	self should: [ program readFolder: folder as: text ] raise: WasmArgumentError.
 	self should: [ program at: 'a=b' put: 'c' ] raise: WasmArgumentError.
 	self should: [ program at: '' put: 'c' ] raise: WasmArgumentError
+]
+
+{ #category : 'tests' }
+WasmProgramTest >> testTimeLimitWithFiles [
+	"A program that only asks the system uses little fuel. The time limit holds, and the other processes go on."
+
+	| module store ticks isOver duration |
+	self needLibrary.
+	1 to: 200 do: [ :index | (folder / 'given' / ('file' , index asString)) ensureCreateFile ].
+	module := WasmModule fromText: '(module
+		(import "wasi_snapshot_preview1" "fd_readdir" (func $list (param i32 i32 i32 i64 i32) (result i32)))
+		(memory (export "memory") 1)
+		(func (export "_start")
+			(loop
+				(drop (call $list (i32.const 3) (i32.const 1000) (i32.const 1000) (i64.const 0) (i32.const 8)))
+				(br 0))))'.
+	store := WasmStore new
+		         timeLimit: 200 milliSeconds;
+		         yourself.
+	ticks := 0.
+	isOver := false.
+	[
+		[ isOver ] whileFalse: [
+				5 milliSeconds wait.
+				ticks := ticks + 1 ] ] forkAt: Processor activePriority + 1.
+	duration := [
+		            self
+			            should: [
+					            module
+						            run: (WasmProgram new
+								             readFolder: folder / 'given' as: '/data';
+								             yourself)
+						            in: store ]
+			            raise: WasmTimeLimitError ] timeToRun.
+	isOver := true.
+	self assert: duration < 2 seconds.
+	self assert: ticks > 5
 ]
 
 { #category : 'tests' }

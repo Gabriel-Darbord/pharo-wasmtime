@@ -20,7 +20,7 @@ Instance variables:
 - engine: the WasmEngine of my modules
 - handle: the wasmtime_store_t of C
 - number: what C knows me by
-- mutex: held by the process that uses me
+- lock: held by the process that uses me
 - currentCall: the innermost WasmCall, or nil when nothing runs
 - hostFunctions: the WasmHostFunction that my modules can call
 - objects: the objects of Pharo that my modules hold, each at the index that C knows it by
@@ -37,7 +37,6 @@ Class {
 		'engine',
 		'handle',
 		'number',
-		'mutex',
 		'currentCall',
 		'hostFunctions',
 		'objects',
@@ -45,7 +44,8 @@ Class {
 		'limits',
 		'timeLimit',
 		'fuelLimit',
-		'programRun'
+		'programRun',
+		'lock'
 	],
 	#pools : [
 		'WasmLayout'
@@ -86,7 +86,7 @@ WasmStore >> applyLimits [
 
 { #category : 'programs' }
 WasmStore >> beginProgram: aProgramRun with: aNativeConfiguration [
-	"Wasmtime keeps one WASI program for a store: its folders, its input. It takes the wasi_config_t. Most functions of WASI count as one instruction and take much longer, so the other processes get their turn earlier."
+	"Wasmtime keeps one WASI program for a store: its folders, its input. It takes the wasi_config_t. The functions of WASI that stay in Wasmtime, like the clocks, count as one instruction and take longer, so the other processes get their turn earlier."
 
 	programRun := aProgramRun.
 	self evaluate: [
@@ -152,7 +152,7 @@ WasmStore >> context [
 WasmStore >> critical: aBlock [
 	"One process at a time, which can come back here."
 
-	^ mutex critical: aBlock
+	^ lock critical: aBlock
 ]
 
 { #category : 'running' }
@@ -207,7 +207,7 @@ WasmStore >> evaluate: aBlock ifBusy: anotherBlock [
 	"Evaluate the first block when I am open and no other process uses me, else the second one. A tool that must not wait asks me so."
 
 	self isOpen ifFalse: [ ^ anotherBlock value ].
-	^ mutex tryEnterCritical: aBlock ifLocked: anotherBlock
+	^ lock critical: aBlock ifBusy: anotherBlock
 ]
 
 { #category : 'limits' }
@@ -268,7 +268,7 @@ WasmStore >> initialize [
 	"By default a memory can have 1 GiB, and a table 10 million elements. There can be 100 instances, 100 tables and 10 memories."
 
 	super initialize.
-	mutex := Mutex new.
+	lock := WasmLock new.
 	hostFunctions := OrderedCollection new.
 	objects := OrderedCollection new.
 	freeObjects := OrderedCollection new.

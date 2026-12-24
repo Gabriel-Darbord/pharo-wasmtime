@@ -42,6 +42,14 @@ WasmMemoryType class >> from: aMinimum to: aMaximumOrNil [
 		  yourself
 ]
 
+{ #category : 'private' }
+WasmMemoryType >> checkIsNumber: aNumber [
+	"In 64 bits. Wasmtime says what else is wrong with a type."
+
+	(aNumber isInteger and: [ aNumber between: 0 and: 16rFFFFFFFFFFFFFFFF ]) ifFalse: [
+		WasmArgumentError signal: ('A memory cannot have {1} pages.' format: { aNumber }) ]
+]
+
 { #category : 'initialization' }
 WasmMemoryType >> initialize [
 
@@ -118,6 +126,8 @@ WasmMemoryType >> withNativeFrom: anEngine do: aBlock [
 	"Give the block a wasm_memorytype_t, which is freed afterwards."
 
 	| library native |
+	self checkIsNumber: minimum.
+	maximum ifNotNil: [ self checkIsNumber: maximum ].
 	library := anEngine library.
 	native := library allocate: 8 during: [ :result |
 			          library check: #wasmtime_memorytype_new with: {

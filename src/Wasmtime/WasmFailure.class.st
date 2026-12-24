@@ -14,7 +14,6 @@ Example:
 Instance variables:
 - message: the text of Wasmtime
 - code: the number of the trap, or nil when it is not a trap
-- exitStatus: the status given by a WASI program that ended itself, or nil
 - frames: the WasmFrame of the module, the innermost first
 "
 Class {
@@ -23,7 +22,6 @@ Class {
 	#instVars : [
 		'message',
 		'code',
-		'exitStatus',
 		'frames'
 	],
 	#pools : [
@@ -56,9 +54,8 @@ WasmFailure class >> takeTrap: anAddress from: aLibrary [
 
 { #category : 'converting' }
 WasmFailure >> asErrorOr: anErrorClass [
-	"The exception for me. The class is for an error that is no trap and no end of a program."
+	"The exception for me. The class is for an error that is no trap."
 
-	exitStatus ifNotNil: [ ^ WasmExit new status: exitStatus ].
 	code ifNotNil: [ ^ WasmTrap forCode: code frames: frames ].
 	^ anErrorClass new
 		  messageText: message;
@@ -69,12 +66,6 @@ WasmFailure >> asErrorOr: anErrorClass [
 WasmFailure >> code [
 
 	^ code
-]
-
-{ #category : 'accessing' }
-WasmFailure >> exitStatus [
-
-	^ exitStatus
 ]
 
 { #category : 'accessing' }
@@ -116,10 +107,6 @@ WasmFailure >> readError: anAddress from: aLibrary [
 			            aLibrary call: #wasmtime_error_message with: {
 					            anAddress.
 					            vector } ]) utf8Decoded.
-	aLibrary allocate: 8 during: [ :status |
-			(aLibrary test: #wasmtime_error_exit_status with: {
-					 anAddress.
-					 status }) ifTrue: [ exitStatus := status int32AtOffset: 0 ] ].
 	frames := self framesFrom: aLibrary with: [ :vector |
 			          aLibrary call: #wasmtime_error_wasm_trace with: {
 					          anAddress.

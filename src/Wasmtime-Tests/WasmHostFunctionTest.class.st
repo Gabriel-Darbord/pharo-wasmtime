@@ -30,6 +30,16 @@ WasmHostFunctionTest >> instantiateDoing: aBlock [
 ]
 
 { #category : 'private' }
+WasmHostFunctionTest >> instantiateTurningAt: aDepth [
+	"The module calls itself through the block, and then never ends."
+
+	self instantiateDoing: [ :x |
+			x = 0
+				ifTrue: [ (instance at: 'turn') value ]
+				ifFalse: [ (instance at: 'twice') value: x - 1 ] ]
+]
+
+{ #category : 'private' }
 WasmHostFunctionTest >> leaveFromTheBlock [
 
 	self instantiateDoing: [ :x | ^ #left ].
@@ -49,7 +59,7 @@ WasmHostFunctionTest >> leaveFromTheNestedBlock [
 
 { #category : 'running' }
 WasmHostFunctionTest >> setUp [
-	"The function 'twice' calls the block, and gives it again what it answered."
+	"The function 'twice' calls the block, and gives it again what it answered. 'turn' never ends, and 'ask' calls the block until it answers 0."
 
 	super setUp.
 	self needLibrary.
@@ -60,6 +70,8 @@ WasmHostFunctionTest >> setUp [
 			(global.set $count (i32.add (global.get $count) (i32.const 1)))
 			local.get 0 call $block call $block)
 		(func (export "next") (param i32) (result i32) local.get 0 i32.const 1 i32.add)
+		(func (export "turn") (loop (br 0)))
+		(func (export "ask") (loop (br_if 0 (call $block (i32.const 0)))))
 		(func $trap (export "trap") unreachable))'
 ]
 
@@ -229,6 +241,20 @@ WasmHostFunctionTest >> testFunctionThatGetsTheMemory [
 	self assert: text equals: 'hello'
 ]
 
+{ #category : 'tests - leaving' }
+WasmHostFunctionTest >> testHandlerOfALimitUsesTheStore [
+	"An error of the call itself is signalled when the call is gone."
+
+	| answer |
+	self instantiateDoing: [ :x | x ].
+	instance store timeLimit: 50 milliSeconds.
+	answer := [ (instance at: 'turn') value ]
+		          on: WasmTimeLimitError
+		          do: [ :error | (instance at: 'next') value: 1 ].
+	self assert: answer equals: 2.
+	self assertUsable
+]
+
 { #category : 'tests - linking' }
 WasmHostFunctionTest >> testMissingImport [
 
@@ -253,6 +279,22 @@ WasmHostFunctionTest >> testNonLocalReturnFromANestedCall [
 	self assert: self leaveFromTheNestedBlock equals: #left.
 	self assertUsable.
 	self assert: (instance at: 'count') value equals: 4
+]
+
+{ #category : 'tests' }
+WasmHostFunctionTest >> testOtherProcessesTakeTurnsWithBlocks [
+	"A module that does nothing but call a block uses little fuel. A process of the same priority goes on all the same."
+
+	| isOver |
+	isOver := false.
+	self instantiateDoing: [ :x |
+			isOver
+				ifTrue: [ 0 ]
+				ifFalse: [ 1 ] ].
+	instance store timeLimit: 2 seconds.
+	[ isOver := true ] fork.
+	(instance at: 'ask') value.
+	self assert: isOver
 ]
 
 { #category : 'tests' }
@@ -291,6 +333,21 @@ WasmHostFunctionTest >> testProcessIsTerminated [
 ]
 
 { #category : 'tests - leaving' }
+WasmHostFunctionTest >> testProcessIsTerminatedAnywhere [
+
+	self instantiateDoing: [ :x |
+			x = 0
+				ifTrue: [ 0 ]
+				ifFalse: [ (instance at: 'twice') value: x - 1 ] ].
+	100 timesRepeat: [
+			| process |
+			process := [ [ (instance at: 'twice') value: 2 ] repeat ] forkAt: Processor activePriority - 1.
+			2 milliSeconds wait.
+			process terminate.
+			self assertUsable ]
+]
+
+{ #category : 'tests - leaving' }
 WasmHostFunctionTest >> testProcessIsTerminatedInANestedCall [
 
 	| reached process |
@@ -303,6 +360,51 @@ WasmHostFunctionTest >> testProcessIsTerminatedInANestedCall [
 	process := [ (instance at: 'twice') value: 3 ] fork.
 	reached wait.
 	process terminate.
+	self assertUsable
+]
+
+{ #category : 'tests - leaving' }
+WasmHostFunctionTest >> testProcessIsTerminatedWhileTheModuleRuns [
+
+	| process |
+	self instantiateTurningAt: 3.
+	process := [ (instance at: 'twice') value: 3 ] fork.
+	50 milliSeconds wait.
+	process terminate.
+	self assertUsable
+]
+
+{ #category : 'tests - leaving' }
+WasmHostFunctionTest >> testTimeoutAnywhere [
+
+	self instantiateDoing: [ :x |
+			x = 0
+				ifTrue: [ 0 ]
+				ifFalse: [ (instance at: 'twice') value: x - 1 ] ].
+	100 timesRepeat: [
+			[ [ (instance at: 'twice') value: 2 ] repeat ] valueWithin: 2 milliSeconds onTimeout: [ ].
+			self assertUsable ]
+]
+
+{ #category : 'tests - leaving' }
+WasmHostFunctionTest >> testTimeoutBlockCannotUseTheStore [
+	"It is evaluated on top of the call, which is there until the block is over."
+
+	self instantiateTurningAt: 1.
+	self
+		should: [ [ (instance at: 'twice') value: 1 ] valueWithin: 50 milliSeconds onTimeout: [ (instance at: 'next') value: 1 ] ]
+		raise: WasmError
+		whoseDescriptionIncludes: 'in the middle of a call'
+		description: 'It says what to do'.
+	self assertUsable
+]
+
+{ #category : 'tests - leaving' }
+WasmHostFunctionTest >> testTimeoutInANestedCall [
+	"The exception comes from another process, while the inner module runs."
+
+	self instantiateTurningAt: 3.
+	self assert: ([ (instance at: 'twice') value: 3 ] valueWithin: 50 milliSeconds onTimeout: [ #timeout ]) equals: #timeout.
 	self assertUsable
 ]
 

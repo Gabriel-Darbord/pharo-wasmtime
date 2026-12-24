@@ -173,6 +173,13 @@ WasmImports >> isOfSystem: anImport [
 	^ usesSystem and: [ anImport moduleName = self systemName ]
 ]
 
+{ #category : 'programs' }
+WasmImports >> ofSystemAt: aName put: aHostFunction [
+	"A function of WASI, unless the module was given another one with this name."
+
+	definitions at: self systemName -> aName ifAbsentPut: [ aHostFunction ]
+]
+
 { #category : 'accessing' }
 WasmImports >> store [
 	"Where the instance will live. What I am given must live there too."

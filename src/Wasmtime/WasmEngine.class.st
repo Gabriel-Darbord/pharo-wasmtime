@@ -104,7 +104,7 @@ WasmEngine >> runtime: aRuntime configuration: aConfiguration [
 
 { #category : 'private' }
 WasmEngine >> systemModule [
-	"See WasmProgramRun class>>systemText."
+	"See WasmSystemFunction class>>#moduleText."
 
-	^ systemModule ifNil: [ systemModule := WasmModule fromText: WasmProgramRun systemText engine: self ]
+	^ systemModule ifNil: [ systemModule := WasmModule fromText: WasmSystemFunction moduleText engine: self ]
 ]

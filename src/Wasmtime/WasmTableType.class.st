@@ -42,6 +42,15 @@ WasmTableType class >> of: aType from: aMinimum to: aMaximumOrNil [
 		  yourself
 ]
 
+{ #category : 'private' }
+WasmTableType >> checkIsPossible [
+	"C would answer null, and not say why."
+
+	(element isReference and: [
+		 (minimum between: 0 and: self largestSize) and: [ maximum isNil or: [ maximum between: minimum and: self largestSize ] ] ])
+		ifFalse: [ self refuse ]
+]
+
 { #category : 'accessing' }
 WasmTableType >> element [
 
@@ -67,6 +76,13 @@ WasmTableType >> is64 [
 WasmTableType >> kindName [
 
 	^ 'table'
+]
+
+{ #category : 'private' }
+WasmTableType >> largestSize [
+	"In 32 bits."
+
+	^ 16rFFFFFFFF
 ]
 
 { #category : 'accessing' }
@@ -98,17 +114,29 @@ WasmTableType >> readFrom: anAddress library: aLibrary [
 	is64 := aLibrary test: #wasmtime_tabletype_is64 with: { anAddress }
 ]
 
+{ #category : 'private' }
+WasmTableType >> refuse [
+
+	WasmArgumentError signal:
+		('There can be no table of the type {1}. A table holds references, such as #externref. It has 0 to {2} elements, and its maximum is not below its minimum.'
+			 format: {
+					 self.
+					 self largestSize })
+]
+
 { #category : 'converting' }
 WasmTableType >> withNativeFrom: anEngine do: aBlock [
 	"Give the block a wasm_tabletype_t, which is freed afterwards. Its limits are a wasm_limits_t: two numbers of 32 bits, where the largest one says that there is no limit."
 
 	| library native |
+	self checkIsPossible.
 	library := anEngine library.
 	native := library allocate: LimitsSize during: [ :limits |
 			          limits uint32AtOffset: 0 put: minimum.
-			          limits uint32AtOffset: LimitsMaximum put: (maximum ifNil: [ 16rFFFFFFFF ]).
+			          limits uint32AtOffset: LimitsMaximum put: (maximum ifNil: [ self largestSize ]).
 			          library call: #wasm_tabletype_new with: {
 					          (element newNativeFrom: anEngine).
 					          limits } ].
+	native isNull ifTrue: [ self refuse ].
 	^ [ aBlock value: native ] ensure: [ library call: #wasm_tabletype_delete with: { native } ]
 ]

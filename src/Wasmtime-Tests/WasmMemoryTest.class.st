@@ -43,6 +43,21 @@ WasmMemoryTest >> testGrow [
 ]
 
 { #category : 'tests' }
+WasmMemoryTest >> testImpossibleMemory [
+
+	| store |
+	self needLibrary.
+	store := WasmStore new.
+	#( #( -1 nil ) #( 0 -1 ) #( 18446744073709551616 nil ) ) do: [ :each |
+		self should: [ WasmMemory in: store type: (WasmMemoryType from: each first to: each second) ] raise: WasmArgumentError ].
+	self
+		should: [ WasmMemory in: store type: (WasmMemoryType from: 5 to: 1) ]
+		raise: WasmError
+		whoseDescriptionIncludes: 'maximum'
+		description: 'Wasmtime says what is wrong'
+]
+
+{ #category : 'tests' }
 WasmMemoryTest >> testLargeIntegers [
 	"A primitive of the VM is wrong for some of these."
 

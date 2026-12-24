@@ -111,13 +111,13 @@ WasmFunctionDeclarations class >> externFunctions [
 WasmFunctionDeclarations class >> failureFunctions [
 
 	^ #( #( wasmtime_error_message void #( pointer pointer ) ) #( wasmtime_error_delete void #( pointer ) )
-	     #( wasmtime_error_exit_status bool #( pointer pointer ) ) #( wasmtime_error_wasm_trace void #( pointer pointer ) )
-	     #( wasm_trap_message void #( pointer pointer ) ) #( wasm_trap_delete void #( pointer ) )
-	     #( wasm_trap_trace void #( pointer pointer ) ) #( wasmtime_trap_code bool #( pointer pointer ) )
-	     #( wasm_frame_vec_delete void #( pointer ) ) #( wasm_frame_func_index uint32 #( pointer ) )
-	     #( wasm_frame_func_offset size #( pointer ) ) #( wasm_frame_module_offset size #( pointer ) )
-	     #( wasmtime_frame_func_name pointer #( pointer ) ) #( wasmtime_frame_module_name pointer #( pointer ) )
-	     #( wasmtime_context_has_exception bool #( pointer ) ) #( wasmtime_context_take_exception bool #( pointer pointer ) ) )
+	     #( wasmtime_error_wasm_trace void #( pointer pointer ) ) #( wasm_trap_message void #( pointer pointer ) )
+	     #( wasm_trap_delete void #( pointer ) ) #( wasm_trap_trace void #( pointer pointer ) )
+	     #( wasmtime_trap_code bool #( pointer pointer ) ) #( wasm_frame_vec_delete void #( pointer ) )
+	     #( wasm_frame_func_index uint32 #( pointer ) ) #( wasm_frame_func_offset size #( pointer ) )
+	     #( wasm_frame_module_offset size #( pointer ) ) #( wasmtime_frame_func_name pointer #( pointer ) )
+	     #( wasmtime_frame_module_name pointer #( pointer ) ) #( wasmtime_context_has_exception bool #( pointer ) )
+	     #( wasmtime_context_take_exception bool #( pointer pointer ) ) )
 ]
 
 { #category : 'private' }

@@ -45,16 +45,19 @@ the module left it, perhaps in the middle of a change.
 ## The image during a call
 
 The image answers while a module runs. A module works in slices of 10 million
-instructions, which take some milliseconds. After each one, the other processes of
-Pharo get their turn, and the time limit is checked. The process that called the
-module can also be ended from outside.
+instructions, which take some milliseconds. After each one, and after each
+block of Pharo that the module calls, the other processes of Pharo get their turn,
+and the time limit is checked. The process that called the module can also be ended
+or interrupted from outside, at any moment.
 
 It does not answer:
 
 - while a module is compiled
 - during one instruction that does much work, such as `memory.fill` over a whole
   memory. The largest memory allowed bounds this time.
-- while a WASI program reads or writes a large piece of a file
+- during one function of WASI that takes long: one read or write of a large piece of
+  a file, or one look into a folder with thousands of files. Many short ones do not
+  matter, because the image goes on after each
 - when the engine was made with `isMetered: false`. Then nothing can stop a call,
   and `timeLimit:` and `fuel:` signal an error.
 

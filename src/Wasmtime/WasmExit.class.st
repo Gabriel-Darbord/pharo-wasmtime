@@ -13,7 +13,7 @@ Example:
 	[ (program at: '_start') value ] on: WasmExit do: [ :exit | exit status ] ""3""
 
 Instance variables:
-- status: a number from 0 to 255 in most programs
+- status: a number from 0 to 4294967295, below 256 in most programs. A program that ends with -1 gives the largest one
 "
 Class {
 	#name : 'WasmExit',

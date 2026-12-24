@@ -111,11 +111,14 @@ WasmStressCheck >> moduleText [
 	^ '(module
 	(import "pharo" "fail" (func $fail))
 	(import "pharo" "again" (func $again))
+	(import "pharo" "inside" (func $inside))
 	(import "pharo" "leave" (func $leave))
 	(memory 1)
 	(tag $wrong (param i32))
 	(func (export "fail") (call $fail))
 	(func (export "again") (call $again))
+	(func (export "inside") (call $inside))
+	(func (export "turn") (loop (br 0)))
 	(func (export "leave") (call $leave))
 	(func (export "throw") (throw $wrong (i32.const 7)))
 	(func (export "trap") (drop (i32.load (i32.const -4)))))'
@@ -123,13 +126,14 @@ WasmStressCheck >> moduleText [
 
 { #category : 'private' }
 WasmStressCheck >> newInstance [
-	"The function named again calls the same module, which traps below it."
+	"The function named again calls the same module, which traps below it. The one named inside calls it as well, and never ends."
 
 	| instance |
 	instance := (WasmModule fromText: self moduleText) instantiateWith: [ :imports |
 			            imports
 				            at: 'pharo' at: 'fail' do: [ 1 / 0 ];
 				            at: 'pharo' at: 'again' do: [ (instance at: 'trap') value ];
+				            at: 'pharo' at: 'inside' do: [ (instance at: 'turn') value ];
 				            at: 'pharo' at: 'leave' do: [ exit value ] ].
 	^ instance
 ]
@@ -208,6 +212,7 @@ WasmStressCheck >> runOthers: anInstance [
 				 do: [ :trap | trap code ])
 		expecting: #memoryOutOfBounds.
 	self note: (self leave: anInstance) expecting: #left.
+	self note: ([ (anInstance at: 'inside') value ] valueWithin: 1 milliSecond onTimeout: [ #interrupted ]) expecting: #interrupted.
 	self
 		note: ([ (anInstance at: 'throw') value ]
 				 on: WasmUncaughtException
@@ -293,7 +298,7 @@ WasmStressCheck >> tick [
 
 { #category : 'accessing' }
 WasmStressCheck >> trapCount [
-	"The other calls ended with an error of Pharo, a non-local return, or an exception of the module."
+	"The other calls ended with an error of Pharo, a non-local return, an interruption, or an exception of the module."
 
-	^ calls count: [ :each | (#( errorOfPharo left exceptionOfModule ) includes: each) not ]
+	^ calls count: [ :each | (#( errorOfPharo left interrupted exceptionOfModule ) includes: each) not ]
 ]

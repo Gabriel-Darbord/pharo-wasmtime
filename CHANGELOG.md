@@ -13,13 +13,15 @@
   Read and change memories, tables and globals. A trap is a `WasmTrap`, with its
   code and the stack of the module.
 - Give blocks to a module. An error, a non-local return and the end of a process
-  leave the module as they leave a block. A block can call the module again.
+  leave the module as they leave a block. A block can call the module again. Another
+  process can interrupt a call at any moment.
 - Signal an error, before Wasmtime sees it, when something is used with the wrong
   store, or after it was closed or the image was started again.
 - Limit the time, the instructions, the memory, the tables and the stack. The image
   answers while a module runs.
 - Run WASI programs with the arguments, the environment, the input and the folders
-  that they are given. By default they get nothing.
+  that they are given. By default they get nothing. The image answers, and the time
+  limit holds, while they work with files.
 - Add three published programs as examples: QuickJS, esbuild and wasm-tools.
 - Show modules, instances, memories and runs of programs in the inspector.
 - Run the WebAssembly test suite, and compare the result with the command

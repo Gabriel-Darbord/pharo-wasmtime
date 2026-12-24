@@ -63,12 +63,16 @@ WasmHandle >> isOpen [
 
 { #category : 'releasing' }
 WasmHandle >> release [
-	"Release the native object, unless it is gone already. No other process can come between the two first lines, which send no message that waits."
+	"Release the native object, unless it is gone already. It is done where nothing interrupts it, so an object is never half released."
 
-	| released |
-	released := address.
-	address := nil.
-	(released isNotNil and: [ runtime isValid ]) ifTrue: [ runtime critical: [ self free: released ] ]
+	address ifNil: [ ^ self ].
+	runtime isValid ifFalse: [
+			address := nil.
+			^ self ].
+	runtime critical: [
+			address ifNotNil: [ :released |
+					address := nil.
+					self free: released ] ]
 ]
 
 { #category : 'accessing' }

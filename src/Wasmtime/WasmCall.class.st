@@ -1,11 +1,13 @@
 "
-I run something of a module, from its beginning to its end, in the process that asks for it. My subclasses say what: a function, or the start of an instance.
+I run something of a module, from its beginning to its end, for the process that asks for it. My subclasses say what: a function, or the start of an instance.
 
 Wasmtime runs a module on a stack of its own, and gives it back to me in two cases:
 - The module used a slice of its fuel. I look at the time, and let the other processes of Pharo work.
 - The module calls a function of Pharo. I evaluate its block in the process of the caller, like any block. So an error, a non-local return and the end of the process do what they do everywhere in Pharo. They leave the block, and I drop what is left of the module's call.
 
 While a module waits for a function of Pharo, that function can use the store again, and call the module again. Wasmtime must know all that runs in the store then, to look for its references. So I do this work from inside the waiting call: I note it in 'operation', and go on with the waiting call, which asks at once whether its function is done. There I do the work, and answer that it is not done. See #evaluate:.
+
+All that touches C is done by the WasmWorker of the runtime, which nothing interrupts. The process of the caller can be interrupted anywhere. It then waits for the end of the slice, and drops the call.
 
 I am made by WasmFunction and WasmInstance. Example:
 
@@ -20,10 +22,10 @@ Instance variables:
 - hostFunction: the WasmHostFunction that the module just called, or nil
 - hostArguments: what the module gave to it
 - hostResults: where its results go in C
+- reply: a block that writes there what the function answered, or nil
 - operation: a block to evaluate inside my waiting module, or nil
-- answer: what this block answered
-- failure: the exception that this block signalled, or nil
-- isHostDone: whether the results of the function are ready
+- failure: the error that happened in a call from C, or nil
+- isHostDone: whether no function of Pharo is at work, so that the module can go on
 "
 Class {
 	#name : 'WasmCall',
@@ -38,9 +40,9 @@ Class {
 		'hostArguments',
 		'hostResults',
 		'operation',
-		'answer',
 		'failure',
-		'isHostDone'
+		'isHostDone',
+		'reply'
 	],
 	#category : 'Wasmtime-Running',
 	#package : 'Wasmtime',
@@ -49,20 +51,17 @@ Class {
 
 { #category : 'private' }
 WasmCall >> advance [
-	"Let the module run until it is over, needs something, or has used its slice of fuel. Answer whether it is over."
+	"Let the module run until it is over or calls a function of Pharo, and the other processes after each slice of fuel. Answer whether the call is over."
 
-	| isOver |
-	isOver := self performOutside: [ self step ].
-	self signalFailure.
-	^ isOver
-]
-
-{ #category : 'private' }
-WasmCall >> attend [
-	"My module waits. Nothing of C runs now, so everything is allowed."
-
-	hostFunction ifNil: [ Processor yield ] ifNotNil: [ self runHostFunction ].
-	self checkDeadline
+	^ [
+		  [
+			  self checkDeadline.
+			  (self performOutside: [ self step ]) or: [ hostFunction isNotNil ] ] whileFalse: [ Processor yield ].
+		  hostFunction isNil ]
+		  on: Error
+		  do: [ :error |
+				  outcome := error.
+				  true ]
 ]
 
 { #category : 'private' }
@@ -82,10 +81,12 @@ WasmCall >> deadline [
 WasmCall >> evaluate: aBlock [
 	"Evaluate a block that uses the store in C, while my module waits for a function of Pharo. I go on with my module, which asks me at once whether the function is done: see #resume. So Wasmtime sees the frames of my module while the block works, and finds the references in them."
 
-	operation := aBlock.
-	answer := nil.
-	self performOutside: [ future poll ].
-	self signalFailure.
+	| answer |
+	isHostDone ifTrue: [ self refuseOperation ].
+	self performOutside: [
+			operation := [ answer := aBlock value ].
+			future poll.
+			self signalFailure ].
 	^ answer
 ]
 
@@ -112,7 +113,7 @@ WasmCall >> function: aHostFunction caller: aCaller arguments: arguments results
 WasmCall >> initialize [
 
 	super initialize.
-	isHostDone := false
+	isHostDone := true
 ]
 
 { #category : 'private' }
@@ -155,7 +156,7 @@ WasmCall >> parent [
 
 { #category : 'private' }
 WasmCall >> performOutside: aBlock [
-	"What runs beside my module is done inside the call that waits for me, when there is one."
+	"What runs beside my module is done inside the call that waits for me, when there is one. In both cases it is done by the WasmWorker."
 
 	store handle address.
 	^ parent ifNil: [ store runtime critical: aBlock ] ifNotNil: [ parent evaluate: aBlock ]
@@ -167,13 +168,22 @@ WasmCall >> readResult [
 	self subclassResponsibility
 ]
 
+{ #category : 'private' }
+WasmCall >> refuseOperation [
+	"Something interrupted my process, and its handler works on top of my call. Wasmtime can do nothing else in this store before the call is over or dropped."
+
+	WasmError signal:
+		'This store is in the middle of a call, which was interrupted. Leave the call first: use the store after the handler or the block of the timeout, not inside.'
+]
+
 { #category : 'releasing' }
 WasmCall >> release [
+	"Drop what is left of my call. The worker does it as a whole. I ask again when something interrupts me before that, or the store would never be free again."
 
-	store currentCall: parent.
-	future ifNil: [ ^ self ].
-	store handle removeFuture: future.
-	store runtime critical: [ future release ]
+	[
+		store runtime critical: [
+				store handle releaseFuture: future.
+				store currentCall: parent ] ] ifCurtailed: [ self release ]
 ]
 
 { #category : 'private' }
@@ -190,7 +200,7 @@ WasmCall >> resume [
 	operation ifNil: [ ^ false ].
 	block := operation.
 	operation := nil.
-	[ answer := block value ]
+	block
 		on: Error
 		do: [ :error |
 				failure := error.
@@ -200,29 +210,32 @@ WasmCall >> resume [
 
 { #category : 'running' }
 WasmCall >> run [
-	"Answer what the call gives, or signal what went wrong. When an error, a non-local return or the end of the process leaves a function of Pharo, what is left of the call is dropped here."
+	"Answer what the call gives, or signal what went wrong. When an error, a non-local return or the end of the process leaves a function of Pharo, what is left of the call is dropped here. My own errors are signalled after that, so their handlers can use the store."
 
 	^ store critical: [
 			  parent := store currentCall.
-			  store currentCall: self.
 			  [
+				  store currentCall: self.
 				  deadline := self newDeadline.
-				  [ self advance ] whileFalse: [ self attend ] ] ensure: [ self release ].
+				  [ self advance ] whileFalse: [ self runHostFunction ].
+				  self release ] ifCurtailed: [ self release ].
 			  outcome ifNotNil: [ outcome signal ].
 			  self result ]
 ]
 
 { #category : 'private' }
 WasmCall >> runHostFunction [
-	"I am called again by the module when it calls another function, so I forget this one first."
+	"I am called again by the module when it calls another function, so I forget this one first. A module that calls one function after the other uses little fuel, so the other processes get their turn here as well."
 
 	| function arguments value |
 	function := hostFunction.
 	arguments := hostArguments.
 	hostFunction := hostArguments := nil.
 	value := function valueWithArguments: arguments.
-	isHostDone := true.
-	operation := [ function writeResult: value to: hostResults in: store ]
+	reply := [
+		         function writeResult: value to: hostResults in: store.
+		         isHostDone := true ].
+	Processor yield
 ]
 
 { #category : 'private' }
@@ -244,9 +257,14 @@ WasmCall >> start [
 
 { #category : 'private' }
 WasmCall >> step [
+	"Let the module run for a slice, first with the answer of the function that it called. Answer whether it is over."
 
 	future ifNil: [ self start ].
-	future poll ifFalse: [ ^ false ].
+	operation := reply.
+	reply := nil.
+	future poll ifFalse: [
+			self signalFailure.
+			^ false ].
 	self finish.
 	^ true
 ]

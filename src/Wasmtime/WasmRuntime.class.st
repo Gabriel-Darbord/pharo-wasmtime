@@ -14,7 +14,7 @@ Instance variables:
 - session: the session of the image in which the library was loaded
 - stores: the WasmStore by number, held weakly
 - lastStoreNumber: the number given last
-- mutex: lets one process at a time run a module
+- worker: the WasmWorker that runs the code of C which can call Pharo
 - callbacks: the functions of Pharo that C calls, by name
 - defaultEngine: the engine of the modules that name none
 "
@@ -26,9 +26,9 @@ Class {
 		'session',
 		'stores',
 		'lastStoreNumber',
-		'mutex',
 		'callbacks',
-		'defaultEngine'
+		'defaultEngine',
+		'worker'
 	],
 	#pools : [
 		'WasmLayout'
@@ -55,7 +55,7 @@ WasmRuntime class >> current [
 { #category : 'class initialization' }
 WasmRuntime class >> initialize [
 
-	currentLock := Mutex new.
+	currentLock := WasmLock new.
 	loaded := #(  )
 ]
 
@@ -154,9 +154,9 @@ WasmRuntime >> createCallbacks [
 
 { #category : 'running' }
 WasmRuntime >> critical: aBlock [
-	"Run C code that may call Pharo. One process at a time, because the calls from C to Pharo must end in the reverse order of their beginning."
+	"Run C code that may call Pharo. One process at a time, and in a process that nobody can interrupt: see WasmWorker."
 
-	^ mutex critical: aBlock
+	^ worker evaluate: aBlock
 ]
 
 { #category : 'accessing' }
@@ -172,7 +172,7 @@ WasmRuntime >> initialize [
 	session := Smalltalk session.
 	stores := WeakValueDictionary new.
 	lastStoreNumber := 0.
-	mutex := Mutex new.
+	worker := WasmWorker new.
 	self createCallbacks
 ]
 
@@ -229,7 +229,7 @@ WasmRuntime >> own: anAddress releasedBy: aName named: aString for: anOwner [
 WasmRuntime >> register: aStore [
 	"Give the store its number."
 
-	^ mutex critical: [
+	^ self critical: [
 			  lastStoreNumber := lastStoreNumber + 1.
 			  stores at: lastStoreNumber put: aStore.
 			  lastStoreNumber ]

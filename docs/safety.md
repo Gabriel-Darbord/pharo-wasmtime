@@ -61,3 +61,17 @@ measures them again.
 A second rule comes from the VM. C can call Pharo only from the thread that runs
 Pharo. Wasmtime writes the outputs of a WASI program from other threads. So this
 project does these functions in Pharo, and never gives Wasmtime a callback for them.
+
+## Processes
+
+A third rule comes from the VM as well. When C calls Pharo, the process that called C
+only waits, and any other process can end it or signal an exception in it: a
+timeout, for example. It would then go on in Pharo while C is not done, and the VM
+would crash.
+
+So no process of yours ever calls such code. A process of this project does it, a
+`WasmWorker`, which nobody else knows. Yours waits for it, and can be interrupted
+while it waits. It leaves the call when C is done with its slice, some milliseconds
+later.
+
+Do not end the process with the name `Wasmtime`.

@@ -28,6 +28,8 @@ Metacello new
   the caller, between two steps of the call. This is why errors, non-local returns
   and the end of a process work as everywhere in Pharo. The comment of `WasmCall`
   tells the details.
+- The process of the caller does not call C itself, because it can be interrupted. A
+  `WasmWorker` does. [Signals and the VM](safety.md) says why.
 - C calls Pharo in three small functions only, see `WasmRuntime`.
 - `WasmLayout` holds the sizes and offsets of the structures of C, and
   `WasmFunctionDeclarations` the signatures of the functions.

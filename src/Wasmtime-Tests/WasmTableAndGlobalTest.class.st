@@ -50,6 +50,22 @@ WasmTableAndGlobalTest >> testGlobalMadeInPharo [
 ]
 
 { #category : 'tests - tables' }
+WasmTableAndGlobalTest >> testImpossibleTable [
+	"C answers null for these types."
+
+	| store |
+	self needLibrary.
+	store := WasmStore new.
+	#( #( externref 5 1 nil ) #( externref -1 nil nil ) #( externref 0 4294967296 nil ) #( externref 4294967296 nil nil )
+	   #( i32 1 3 5 ) ) do: [ :each |
+			self
+				should: [ WasmTable in: store type: (WasmTableType of: each first from: each second to: each third) value: each fourth ]
+				raise: WasmArgumentError
+				whoseDescriptionIncludes: 'There can be no table'
+				description: 'It names the type' ]
+]
+
+{ #category : 'tests - tables' }
 WasmTableAndGlobalTest >> testTableMadeInPharo [
 
 	| store table |

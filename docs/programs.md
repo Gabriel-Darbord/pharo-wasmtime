@@ -52,7 +52,9 @@ with `..` nor through a symbolic link.
 ## The end of a program
 
 `run:` answers a `WasmProgramRun`, with `status`, `isSuccess`, `outputText`,
-`errorText`, and the same as bytes. A status other than 0 is no error in Pharo.
+`errorText`, and the same as bytes. A status other than 0 is no error in Pharo. It is
+a number from 0 to 4294967295: a program that ends with -1 has the status
+4294967295.
 
 A trap or a limit is an error. The limits are those of the store:
 
@@ -71,8 +73,14 @@ A store runs one program, once.
 
 ## What to know
 
-- The image answers while a program runs or sleeps. It does not while the program
-  reads or writes one large piece of a file.
+- The image answers while a program runs or sleeps, and the time limit holds, also for
+  a program that does nothing but ask for files. Both wait for the end of one function
+  of WASI. This can take long when it reads or writes one large piece of a file, or
+  looks into a folder with thousands of files.
+- For that, each function that works with files is a call to Pharo, which takes about
+  45 microseconds more. Small reads and writes are slow.
+- The store holds one more instance for a program that uses files. It counts for
+  `instanceCountLimit:`.
 - `writeFolder:as:` has no limit on the size of what is written.
 - Do not give a folder that holds a named pipe: a program that opens it blocks the
   image.

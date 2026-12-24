@@ -67,6 +67,7 @@ block in Pharo works here:
 | An error | It goes through the module. The same error, not a copy, comes out of the call. A handler around the call can handle, resume or retry it. |
 | A non-local return, `^` | The method returns. |
 | The process is ended | The `ensure:` blocks run, and the process ends. |
+| Another process interrupts it, as `valueWithin:onTimeout:` does | The same as for an error. This works at any moment, also while a module runs that the block called. |
 | The block calls the module again | This works, also in the same instance. A trap in the inner call is an error like any other in the block. |
 
 When a block is left, the rest of the call is dropped. The module does not continue
@@ -83,6 +84,24 @@ instance := (WasmModule fromText: '(module
 [ (instance at: 'run') value ]
 	on: ZeroDivide
 	do: [ :error | error class ] "ZeroDivide"
+```
+
+## After a timeout
+
+`timeLimit:` of the store is the best way to limit a call. `valueWithin:onTimeout:`
+works too, but Pharo evaluates its second block on top of the interrupted call.
+Wasmtime can do nothing else in this store until the call is left. So use the store
+after the timeout, not in its block, where it signals a `WasmError`:
+
+```smalltalk
+| instance answer |
+instance := (WasmModule fromText: '(module
+	(func (export "turn") (loop (br 0)))
+	(func (export "one") (result i32) (i32.const 1)))') instantiate.
+answer := [ (instance at: 'turn') value ]
+	valueWithin: 50 milliSeconds
+	onTimeout: [ #timeout ].
+{ answer. (instance at: 'one') value } "#(#timeout 1)"
 ```
 
 ## A block must not wait for its own store

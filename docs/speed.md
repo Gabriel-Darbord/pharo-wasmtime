@@ -14,13 +14,17 @@ median of seven rounds.
 
 | What | Time |
 | --- | ---: |
-| Pharo calls a function without arguments | 2.3 microseconds |
-| Pharo calls a function with two numbers and a result | 2.4 microseconds |
-| The module calls a block of Pharo with a number and a result | 23 microseconds |
+| Pharo calls a function without arguments | 3.1 microseconds |
+| Pharo calls a function with two numbers and a result | 3.3 microseconds |
+| The module calls a block of Pharo with a number and a result | 27 microseconds |
 
-A block is ten times slower than a function, because the module is stopped and
-continued around it. So give a module much work in one call, and do not call Pharo
-in its inner loops.
+A block is almost ten times slower than a function, because the module is stopped
+and continued around it. So give a module much work in one call, and do not call
+Pharo in its inner loops.
+
+A WASI program pays more for each function that works with files: about 45
+microseconds, and the time of the function itself. Pharo is asked each time, so that
+the image goes on: see [WASI programs](programs.md).
 
 ## The start of a module
 
