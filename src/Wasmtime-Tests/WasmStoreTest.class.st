@@ -14,6 +14,12 @@ Class {
 	#tag : 'Running'
 }
 
+{ #category : 'support' }
+WasmStoreTest >> endlessFunction [
+
+	^ (self instanceFrom: '(module (func (export "turn") (loop (br 0))))') at: 'turn'
+]
+
 { #category : 'running' }
 WasmStoreTest >> setUp [
 
@@ -100,4 +106,41 @@ WasmStoreTest >> testStoreAndItsRuntimeAreCollected [
 	instance := nil.
 	3 timesRepeat: [ Smalltalk garbageCollect ].
 	self assert: stores first isNil
+]
+
+{ #category : 'tests' }
+WasmStoreTest >> testSuspendedProcessKeepsOnlyItsStore [
+	"A debugger or the process browser can suspend a process during a call. Who waits for the same store can still be ended."
+
+	| turning process one waiting |
+	turning := self endlessFunction.
+	one := (self instanceFrom: '(module (func (export "one") (result i32) i32.const 1))') at: 'one'.
+	process := [ turning value ] fork.
+	50 milliSeconds wait.
+	process suspend.
+	self assert: ([ one value ] valueWithin: 5 seconds onTimeout: [ #none ]) equals: 1.
+	waiting := [ turning value ] fork.
+	50 milliSeconds wait.
+	waiting terminate.
+	self assert: waiting isTerminated.
+	process terminate.
+	self assert: process isTerminated.
+	self assert: ([ turning value ] valueWithin: 50 milliSeconds onTimeout: [ #turned ]) equals: #turned
+]
+
+{ #category : 'tests' }
+WasmStoreTest >> testTimeoutBlockKeepsOnlyItsStore [
+
+	| turning one gate isOver |
+	turning := self endlessFunction.
+	one := (self instanceFrom: '(module (func (export "one") (result i32) i32.const 1))') at: 'one'.
+	gate := Semaphore new.
+	isOver := Semaphore new.
+	[
+		[ turning value ] valueWithin: 10 milliSeconds onTimeout: [ gate wait ].
+		isOver signal ] fork.
+	50 milliSeconds wait.
+	self assert: ([ one value ] valueWithin: 5 seconds onTimeout: [ #none ]) equals: 1.
+	gate signal.
+	self deny: (isOver waitTimeoutMilliseconds: 5000)
 ]

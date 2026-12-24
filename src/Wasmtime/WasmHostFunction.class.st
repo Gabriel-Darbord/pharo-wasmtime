@@ -42,15 +42,7 @@ WasmHostFunction >> argumentCount [
 WasmHostFunction >> as: anImport [
 	"Me with the type that a module asks for. It is known before the module runs whether the block fits."
 
-	anImport type kindName = 'function' ifFalse: [
-			WasmLinkError signal: ('The module needs a {1} as {2}, and got a block.' format: {
-						 anImport type kindName.
-						 anImport fullName }) ].
-	(type isNil or: [ type = anImport type ]) ifFalse: [
-			WasmLinkError signal: ('The module needs {1} as {2}, and got a block of the type {3}.' format: {
-						 anImport type.
-						 anImport fullName.
-						 type }) ].
+	self checkTypeOf: anImport.
 	^ (self class block: block type: anImport type)
 		  checkBlockFor: anImport fullName;
 		  yourself
@@ -72,6 +64,21 @@ WasmHostFunction >> checkBlockFor: aName [
 						 block numArgs.
 						 type.
 						 self argumentCount }) ]
+]
+
+{ #category : 'private' }
+WasmHostFunction >> checkTypeOf: anImport [
+	"C gives me the values that the type of the import says, and I read those that my type says. So they must be the same."
+
+	anImport type kindName = 'function' ifFalse: [
+			WasmLinkError signal: ('The module needs a {1} as {2}, and got a function.' format: {
+						 anImport type kindName.
+						 anImport fullName }) ].
+	(type isNil or: [ type = anImport type ]) ifFalse: [
+			WasmLinkError signal: ('The module needs {1} as {2}, and got a function of the type {3}.' format: {
+						 anImport type.
+						 anImport fullName.
+						 type }) ]
 ]
 
 { #category : 'linking' }

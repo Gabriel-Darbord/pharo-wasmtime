@@ -79,7 +79,7 @@ WasmProgramRun >> defineOwnIn: someImports [
 							 of: memory
 							 on: file
 							 sizeAt: (self unsigned: sizeOffset) ]
-				 type: nil);
+				 type: (WasmSystemFunction typeOf: 'fd_write'));
 		ofSystemAt: 'poll_oneoff' put: (WasmMemoryHostFunction
 				 block: [ :memory :subscriptions :events :count :readyOffset |
 						 self
@@ -88,9 +88,10 @@ WasmProgramRun >> defineOwnIn: someImports [
 							 of: memory
 							 eventsAt: (self unsigned: events)
 							 readyAt: (self unsigned: readyOffset) ]
-				 type: nil);
-		ofSystemAt: 'proc_exit'
-		put: (WasmHostFunction block: [ :number | (WasmExit new status: (self unsigned: number)) signal ] type: nil)
+				 type: (WasmFunctionType from: #( i32 i32 i32 i32 ) to: #( i32 )));
+		ofSystemAt: 'proc_exit' put: (WasmHostFunction
+				 block: [ :number | (WasmExit new status: (self unsigned: number)) signal ]
+				 type: (WasmFunctionType from: #( i32 ) to: #(  )))
 ]
 
 { #category : 'accessing' }

@@ -45,8 +45,9 @@ Class {
 
 { #category : 'accessing' }
 WasmRuntime class >> current [
-	"The library in use. The first time in each run of the VM, find it and load it."
+	"The library in use. The first time in each run of the VM, find it and load it. Only this needs the lock: a process that is suspended meanwhile stops nobody who has the library already."
 
+	current ifNotNil: [ :runtime | runtime isValid ifTrue: [ ^ runtime ] ].
 	^ currentLock critical: [
 			  (current isNotNil and: [ current isValid ]) ifFalse: [ current := self on: WasmLibrary find ].
 			  current ]

@@ -1,9 +1,9 @@
 "
-I am a function of WASI that Wasmtime does, and that can take long: it asks the system for something. A program calls me instead of Wasmtime. I call Wasmtime, and Pharo comes back in between. So the other processes get their turn, and the time limit is checked, after each of my calls. Otherwise all this counts as one instruction, and a program that reads a folder again and again would keep the image for seconds.
+I am a function of WASI that Wasmtime does, and that can take long: it asks the system for something, or its work grows with what the program was given. A program calls me instead of Wasmtime. I call Wasmtime, and Pharo comes back in between. So the other processes get their turn, and the time limit is checked, after each of my calls. Otherwise all this counts as one instruction, and a program that reads a folder again and again would keep the image for seconds.
 
 A function of WASI works on the memory that its caller exports. Pharo exports none. So I call it through a small module, which gets the memory of the program and exports it again: see #moduleText.
 
-The other functions of WASI answer at once. They stay in Wasmtime, or are blocks of WasmProgramRun.
+The other functions of WASI answer at once, whatever the program was given: clock_res_get, clock_time_get, fd_tell, sched_yield and proc_raise. They stay in Wasmtime. Three more are blocks of WasmProgramRun.
 
 Example:
 
@@ -62,7 +62,11 @@ WasmSystemFunction class >> parameters [
 
 	^ {
 		  ('args_get' -> #( i32 i32 )).
+		  ('args_sizes_get' -> #( i32 i32 )).
+		  ('args_sizes_get' -> #( i32 i32 )).
 		  ('environ_get' -> #( i32 i32 )).
+		  ('environ_sizes_get' -> #( i32 i32 )).
+		  ('environ_sizes_get' -> #( i32 i32 )).
 		  ('fd_advise' -> #( i32 i64 i64 i32 )).
 		  ('fd_allocate' -> #( i32 i64 i64 )).
 		  ('fd_close' -> #( i32 )).
@@ -74,6 +78,8 @@ WasmSystemFunction class >> parameters [
 		  ('fd_filestat_set_size' -> #( i32 i64 )).
 		  ('fd_filestat_set_times' -> #( i32 i64 i64 i32 )).
 		  ('fd_pread' -> #( i32 i32 i32 i64 i32 )).
+		  ('fd_prestat_dir_name' -> #( i32 i32 i32 )).
+		  ('fd_prestat_get' -> #( i32 i32 )).
 		  ('fd_pwrite' -> #( i32 i32 i32 i64 i32 )).
 		  ('fd_read' -> #( i32 i32 i32 i32 )).
 		  ('fd_readdir' -> #( i32 i32 i32 i64 i32 )).
@@ -98,6 +104,13 @@ WasmSystemFunction class >> parameters [
 		  ('sock_shutdown' -> #( i32 i32 )) } asDictionary
 ]
 
+{ #category : 'accessing' }
+WasmSystemFunction class >> typeOf: aName [
+	"The type of a function in #parameters."
+
+	^ WasmFunctionType from: (self parameters at: aName) to: #( i32 )
+]
+
 { #category : 'private' }
 WasmSystemFunction class >> writeFunction: aName parameters: someTypes on: aStream [
 
@@ -120,9 +133,9 @@ WasmSystemFunction class >> writeImport: aName parameters: someTypes on: aStream
 
 { #category : 'converting' }
 WasmSystemFunction >> as: anImport [
-	"I have my type already. When the program asks for another one, Wasmtime says so."
+	"Answer me: I have my type already. A program that asks for another one is refused."
 
-	^ self
+	self checkTypeOf: anImport
 ]
 
 { #category : 'initialization' }
@@ -130,7 +143,7 @@ WasmSystemFunction >> name: aName for: aProgramRun [
 
 	name := aName.
 	run := aProgramRun.
-	type := WasmFunctionType from: (self class parameters at: aName) to: #( i32 )
+	type := self class typeOf: aName
 ]
 
 { #category : 'evaluating' }

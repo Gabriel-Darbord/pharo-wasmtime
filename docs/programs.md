@@ -77,10 +77,10 @@ A store runs one program, once.
   a program that does nothing but ask for files. Both wait for the end of one function
   of WASI. This can take long when it reads or writes one large piece of a file, or
   looks into a folder with thousands of files.
-- For that, each function that works with files is a call to Pharo, which takes about
-  45 microseconds more. Small reads and writes are slow.
-- The store holds one more instance for a program that uses files. It counts for
-  `instanceCountLimit:`.
+- For that, each function that works with files, arguments or variables is a call to
+  Pharo, which takes about 45 microseconds more. Small reads and writes are slow.
+- The store holds one more instance for a program that uses one of these functions. It
+  counts for `instanceCountLimit:`.
 - `writeFolder:as:` has no limit on the size of what is written.
 - Do not give a folder that holds a named pipe: a program that opens it blocks the
   image.

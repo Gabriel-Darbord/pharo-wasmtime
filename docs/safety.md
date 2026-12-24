@@ -74,4 +74,8 @@ So no process of yours ever calls such code. A process of this project does it, 
 while it waits. It leaves the call when C is done with its slice, some milliseconds
 later.
 
+The `WasmWorker` has a queue of tasks, one for each process that waits for it. A
+process that is suspended in a call holds nothing that the others need, but its own
+store.
+
 Do not end the process with the name `Wasmtime`.

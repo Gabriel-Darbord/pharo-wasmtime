@@ -19,6 +19,34 @@ Class {
 	#tag : 'Running'
 }
 
+{ #category : 'asserting' }
+WasmProgramTest >> assertTimeLimitOf: aProgram calling: aName with: parametersText with: argumentsText [
+	"A program that only asks the system uses little fuel. The time limit holds, and the other processes go on."
+
+	| module store ticks isOver duration |
+	self needLibrary.
+	module := WasmModule fromText: ('(module
+		(import "wasi_snapshot_preview1" "{1}" (func $ask (param {2}) (result i32)))
+		(memory (export "memory") 10)
+		(func (export "_start") (loop (drop (call $ask {3})) (br 0))))' format: {
+				           aName.
+				           parametersText.
+				           argumentsText }).
+	store := WasmStore new
+		         timeLimit: 200 milliSeconds;
+		         yourself.
+	ticks := 0.
+	isOver := false.
+	[
+		[ isOver ] whileFalse: [
+				5 milliSeconds wait.
+				ticks := ticks + 1 ] ] forkAt: Processor activePriority + 1.
+	duration := [ self should: [ module run: aProgram in: store ] raise: WasmTimeLimitError ] timeToRun.
+	isOver := true.
+	self assert: duration < 2 seconds.
+	self assert: ticks > 5
+]
+
 { #category : 'support' }
 WasmProgramTest >> moduleFrom: aBody [
 	"The addresses 0 to 63 are for what the functions of WASI answer. The path 'file' is at 64, '../file' at 72 and 'new' at 80."
@@ -427,39 +455,41 @@ WasmProgramTest >> testTextThatCannotBeGiven [
 
 { #category : 'tests' }
 WasmProgramTest >> testTimeLimitWithFiles [
-	"A program that only asks the system uses little fuel. The time limit holds, and the other processes go on."
 
-	| module store ticks isOver duration |
-	self needLibrary.
 	1 to: 200 do: [ :index | (folder / 'given' / ('file' , index asString)) ensureCreateFile ].
-	module := WasmModule fromText: '(module
-		(import "wasi_snapshot_preview1" "fd_readdir" (func $list (param i32 i32 i32 i64 i32) (result i32)))
-		(memory (export "memory") 1)
-		(func (export "_start")
-			(loop
-				(drop (call $list (i32.const 3) (i32.const 1000) (i32.const 1000) (i64.const 0) (i32.const 8)))
-				(br 0))))'.
-	store := WasmStore new
-		         timeLimit: 200 milliSeconds;
-		         yourself.
-	ticks := 0.
-	isOver := false.
-	[
-		[ isOver ] whileFalse: [
-				5 milliSeconds wait.
-				ticks := ticks + 1 ] ] forkAt: Processor activePriority + 1.
-	duration := [
-		            self
-			            should: [
-					            module
-						            run: (WasmProgram new
-								             readFolder: folder / 'given' as: '/data';
-								             yourself)
-						            in: store ]
-			            raise: WasmTimeLimitError ] timeToRun.
-	isOver := true.
-	self assert: duration < 2 seconds.
-	self assert: ticks > 5
+	self
+		assertTimeLimitOf: (WasmProgram new
+				 readFolder: folder / 'given' as: '/data';
+				 yourself)
+		calling: 'fd_readdir'
+		with: 'i32 i32 i32 i64 i32'
+		with: '(i32.const 3) (i32.const 1000) (i32.const 1000) (i64.const 0) (i32.const 8)'
+]
+
+{ #category : 'tests' }
+WasmProgramTest >> testTimeLimitWithManyArguments [
+	"Wasmtime counts them each time."
+
+	self
+		assertTimeLimitOf: (WasmProgram new
+				 arguments: ((1 to: 20000) collect: [ :index | index asString ]);
+				 yourself)
+		calling: 'args_sizes_get'
+		with: 'i32 i32'
+		with: '(i32.const 0) (i32.const 8)'
+]
+
+{ #category : 'tests' }
+WasmProgramTest >> testTimeLimitWithManyVariables [
+
+	| program |
+	program := WasmProgram new.
+	1 to: 5000 do: [ :index | program at: 'V' , index asString put: '1' ].
+	self
+		assertTimeLimitOf: program
+		calling: 'environ_sizes_get'
+		with: 'i32 i32'
+		with: '(i32.const 0) (i32.const 8)'
 ]
 
 { #category : 'tests' }
@@ -495,6 +525,23 @@ WasmProgramTest >> testWriteFolder [
 	self assert: run status equals: 0.
 	self assertEmpty: run output.
 	self assert: (folder / 'given' / 'new') contents equals: 'file'
+]
+
+{ #category : 'tests' }
+WasmProgramTest >> testWrongType [
+	"A module can ask for a function of WASI with a type of its own. It is refused before anything runs: Pharo would read more arguments than C gives."
+
+	self needLibrary.
+	#( '"fd_close" (func)' '"fd_close" (func (param i32))' '"path_open" (func (param i32) (result i32))'
+	   '"fd_close" (func (param i64) (result i32))' '"clock_time_get" (func (param i32) (result i32))'
+	   '"fd_write" (func (param i64 i64 i64 i64) (result i64))' '"poll_oneoff" (func (param i32 i32 i32 i32))'
+	   '"proc_exit" (func (param f32))' '"fd_read" (memory 1)' ) do: [ :each |
+			self
+				should: [
+						(WasmModule fromText:
+							 ('(module (import "wasi_snapshot_preview1" {1}) (memory (export "memory") 1) (func (export "_start")))' format: { each }))
+							run: WasmProgram new ]
+				raise: WasmLinkError ]
 ]
 
 { #category : 'support' }

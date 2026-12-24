@@ -22,6 +22,28 @@ WasmWorkerTest >> setUp [
 ]
 
 { #category : 'tests' }
+WasmWorkerTest >> testClientsTakeTurns [
+	"They come in while the first task waits, and are served in this order."
+
+	| gate log |
+	gate := Semaphore new.
+	log := OrderedCollection new.
+	[ worker evaluate: [ gate wait ] ] forkAt: Processor activePriority + 1.
+	1 to: 3 do: [ :index | [ worker evaluate: [ log add: index ] ] forkAt: Processor activePriority + 1 ].
+	self assertEmpty: log.
+	gate signal.
+	worker evaluate: [ log add: 4 ].
+	self assert: log asArray equals: #( 1 2 3 4 )
+]
+
+{ #category : 'tests' }
+WasmWorkerTest >> testEndedWorkerProcess [
+
+	(worker evaluate: [ Processor activeProcess ]) terminate.
+	self assert: (worker evaluate: [ 7 ]) equals: 7
+]
+
+{ #category : 'tests' }
 WasmWorkerTest >> testErrorIsSignalledInTheCaller [
 
 	self should: [ worker evaluate: [ 1 / 0 ] ] raise: ZeroDivide.
@@ -38,6 +60,22 @@ WasmWorkerTest >> testInterruptedAnywhere [
 			[ [ worker evaluate: [ ] ] repeat ] valueWithin: 1 milliSecond onTimeout: [ ].
 			self assert: Processor activePriority equals: priority.
 			self assert: (worker evaluate: [ 7 ]) equals: 7 ]
+]
+
+{ #category : 'tests' }
+WasmWorkerTest >> testInterruptedProcessLeavesBeforeItsTurn [
+	"It does not wait for the task of another process, and its own one is never done."
+
+	| gate log waiting |
+	gate := Semaphore new.
+	log := OrderedCollection new.
+	[ worker evaluate: [ gate wait ] ] forkAt: Processor activePriority + 1.
+	waiting := [ worker evaluate: [ log add: #cancelled ] ] forkAt: Processor activePriority + 1.
+	waiting terminate.
+	self assert: waiting isTerminated.
+	gate signal.
+	worker evaluate: [ log add: #next ].
+	self assert: log asArray equals: #( next )
 ]
 
 { #category : 'tests' }
@@ -78,6 +116,24 @@ WasmWorkerTest >> testOwnProcess [
 	process := worker evaluate: [ Processor activeProcess ].
 	self deny: process identicalTo: Processor activeProcess.
 	self assert: (worker evaluate: [ worker evaluate: [ Processor activeProcess ] ]) identicalTo: process
+]
+
+{ #category : 'tests' }
+WasmWorkerTest >> testSuspendedProcessStopsNobody [
+	"A debugger or the process browser can suspend a process at any moment."
+
+	| gate process answer |
+	gate := Semaphore new.
+	process := [
+		           answer := worker evaluate: [
+				                     gate wait.
+				                     #first ] ] forkAt: Processor activePriority + 1.
+	process suspend.
+	gate signal.
+	self assert: (worker evaluate: [ 7 ]) equals: 7.
+	self assert: answer isNil.
+	process resume.
+	self assert: answer equals: #first
 ]
 
 { #category : 'tests' }

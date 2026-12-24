@@ -104,11 +104,18 @@ answer := [ (instance at: 'turn') value ]
 { answer. (instance at: 'one') value } "#(#timeout 1)"
 ```
 
+The store stays in use while the second block runs. Another process that calls
+something in it waits until this block is over. Other stores go on.
+
 ## A block must not wait for its own store
 
 A store is used by one process at a time, also while a module waits for a block. If
 the block waits for another process, and that process calls something in the same
 store, both wait forever.
+
+The same holds for a process that is suspended during a call, by a debugger or the
+process browser: it keeps its store until it goes on or is ended. A process that
+waits for this store can be ended, and other stores go on.
 
 ## What a block opens
 

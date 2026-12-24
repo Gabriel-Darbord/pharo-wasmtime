@@ -1,9 +1,9 @@
 "
 I run the code of C that can call Pharo, in a process of my own that nobody else knows.
 
-While C waits for an answer of Pharo, the process that called C is only suspended, and any other process can end it, or signal an exception in it. This one would then go on in Pharo with the frames of C still below it, and the VM would crash. So a process never calls such code itself. It gives me a block, and waits for its end. It can be interrupted while it waits, but it leaves only when C is done.
+While C waits for an answer of Pharo, the process that called C is only suspended, and any other process can end it, or signal an exception in it. This one would then go on in Pharo with the frames of C still below it, and the VM would crash. So a process never calls such code itself. It gives me a block, as a WasmTask, and waits for its end. It can be interrupted while it waits, but it leaves only when C is done, or when I did not begin.
 
-I do one block at a time, because the calls from C to Pharo must end in the reverse order of their beginning.
+I do one task after the other, because the calls from C to Pharo must end in the reverse order of their beginning. The tasks belong to me, and no process holds anything that another one needs. So a process that a debugger suspends in the middle does not stop the others.
 
 The two processes hand over to each other as if there was one. For this the other one, my client, has my priority at two moments: when it gives me a task, until it waits, and when it goes on.
 - Otherwise it would lose its turn to the processes of its own priority, with each short call.
@@ -15,13 +15,10 @@ Example:
 	WasmWorker new evaluate: [ 3 + 4 ] ""7""
 
 Instance variables:
-- lock: held by the process that I work for
 - process: where I work
-- task: the block to evaluate, or nil when I am free
+- tasks: an array of the tasks that I did not take yet. It is replaced, never changed
 - hasTask: the semaphore that tells my process about a task
-- isFree: the semaphore that tells the other process about its end
-- client: the process that gave me the task
-- clientPriority: its own priority
+- isBusy: whether a task is at work
 - prioritySlot: where a process has its priority. Process>>#priority: makes the process yield, and takes longer than a call
 "
 Class {
@@ -29,14 +26,10 @@ Class {
 	#superclass : 'Object',
 	#instVars : [
 		'process',
-		'task',
 		'hasTask',
-		'isFree',
-		'client',
-		'clientPriority',
 		'prioritySlot',
-		'isClientRaised',
-		'lock'
+		'tasks',
+		'isBusy'
 	],
 	#category : 'Wasmtime-Library',
 	#package : 'Wasmtime',
@@ -44,71 +37,109 @@ Class {
 }
 
 { #category : 'private' }
-WasmWorker >> ensureProcess [
-	"It runs at once, so I must know it before."
+WasmWorker >> add: aTask [
+	"Several processes can add at the same time, and nothing locks them out. Nothing can come between the test with == and the assignment after it. When another process was faster, I try again."
 
-	(process isNil or: [ process isTerminated ]) ifFalse: [ ^ self ].
-	process := [ [ self work ] repeat ] newProcess.
-	process
+	| before after |
+	[
+		before := tasks.
+		after := before copyWith: aTask.
+		before == tasks ifTrue: [
+				tasks := after.
+				^ self ] ] repeat
+]
+
+{ #category : 'private' }
+WasmWorker >> ensureProcess [
+	"Only one process works for me, also when two of my clients find out that there is none."
+
+	| before after |
+	before := process.
+	(before isNil or: [ before isTerminated ]) ifFalse: [ ^ self ].
+	after := [ [ self work ] repeat ] newProcess.
+	after
 		name: 'Wasmtime';
-		priority: self priority;
-		resume
+		priority: self priority.
+	before == process ifFalse: [ ^ self ].
+	process := after.
+	after resume
 ]
 
 { #category : 'evaluating' }
 WasmWorker >> evaluate: aBlock [
 	"Answer what the block answers. An error in it is signalled in the process that sent me this message. A block that I evaluate can use me again."
 
-	| answer failure |
+	| task |
 	Processor activeProcess == process ifTrue: [ ^ aBlock value ].
-	lock critical: [
-			self run: [
-					[ answer := aBlock value ]
-						on: Error
-						do: [ :error | failure := error ] ] ].
-	failure ifNotNil: [ failure signal ].
-	^ answer
+	self ensureProcess.
+	task := WasmTask block: aBlock for: Processor activeProcess.
+	[
+		self add: task.
+		self waitFor: task ] ifCurtailed: [ self leave: task ].
+	self letOthersGoFirst.
+	^ task result
 ]
 
 { #category : 'private' }
-WasmWorker >> handOver [
-	"Let my process work, and wait for it. To signal once too often does no harm."
+WasmWorker >> evaluateTask: aTask [
+	"The client gets my priority before it can go on, and never after that: it would keep it."
 
-	self ensureProcess.
-	client := Processor activeProcess.
-	[
-		self raiseClient.
-		hasTask signal.
-		isFree wait ] ensure: [ self lowerClient ].
-	self letOthersGoFirst
+	aTask begin ifFalse: [ ^ self ].
+	isBusy := true.
+	self lowerClientOf: aTask.
+	[ aTask evaluate ] ensure: [
+			isBusy := false.
+			aTask isAwaited ifTrue: [ self raiseClientOf: aTask ].
+			aTask end ]
 ]
 
 { #category : 'initialization' }
 WasmWorker >> initialize [
 
 	super initialize.
-	lock := WasmLock new.
+	tasks := #(  ).
 	hasTask := Semaphore new.
-	isFree := Semaphore new.
-	isClientRaised := false.
-	prioritySlot := Process slotNamed: #priority
+	isBusy := false.
+	prioritySlot := Process slotNamed: #priority.
+	self ensureProcess
+]
+
+{ #category : 'private' }
+WasmWorker >> leave: aTask [
+	"Something interrupted the client. A task that I did not begin is dropped at once, whatever the other clients do."
+
+	self lowerClientOf: aTask.
+	aTask cancel ifFalse: [ self waitFor: aTask ]
 ]
 
 { #category : 'private' }
 WasmWorker >> letOthersGoFirst [
 	"A process that is more important than my client may have become ready while I worked. The VM looks for it only when a process waits, so mine wakes up and waits again."
 
-	self priority - 1 to: clientPriority + 1 by: -1 do: [ :each |
+	self priority - 1 to: Processor activePriority + 1 by: -1 do: [ :each |
 	(Processor waitingProcessesAt: each) isEmpty ifFalse: [ ^ hasTask signal ] ]
 ]
 
 { #category : 'private' }
-WasmWorker >> lowerClient [
-	"The last line comes last, for the case that something interrupts me before."
+WasmWorker >> lowerClientOf: aTask [
+	"Who ends a process changes its priority. Then it is no longer mine, and stays."
 
-	isClientRaised ifFalse: [ ^ self ].
-	prioritySlot write: clientPriority to: client.
-	isClientRaised := false
+	(aTask clientPriority isNotNil and: [ aTask client priority = self priority ]) ifTrue: [
+		prioritySlot write: aTask clientPriority to: aTask client ]
+]
+
+{ #category : 'private' }
+WasmWorker >> nextTask [
+	"The one that waits longest, or nil. See #add:."
+
+	| before after |
+	[
+		before := tasks.
+		before isEmpty ifTrue: [ ^ nil ].
+		after := before allButFirst.
+		before == tasks ifTrue: [
+				tasks := after.
+				^ before first ] ] repeat
 ]
 
 { #category : 'accessing' }
@@ -119,42 +150,31 @@ WasmWorker >> priority [
 ]
 
 { #category : 'private' }
-WasmWorker >> raiseClient [
-	"I remember the priority each time: who ends a process changes it. A client that was interrupted waits for the same task again, and is raised already."
+WasmWorker >> raiseClientOf: aTask [
 
-	isClientRaised ifTrue: [ ^ self ].
-	clientPriority := client priority.
-	isClientRaised := true.
-	prioritySlot write: (clientPriority max: self priority) to: client
+	| priority |
+	priority := aTask client priority.
+	priority < self priority ifFalse: [ ^ self ].
+	aTask clientPriority: priority.
+	prioritySlot write: self priority to: aTask client
 ]
 
 { #category : 'private' }
-WasmWorker >> run: aBlock [
-	"The first line matters when an exception interrupted the active process here, and its handler comes back."
+WasmWorker >> waitFor: aTask [
+	"Whatever interrupts the client, it goes on only when I am done with the task. To signal once too often does no harm. When I am busy, the client waits longer, and must do it with its own priority."
 
-	self waitForEnd.
 	[
-		task := aBlock.
-		self waitForEnd ] ifCurtailed: [ self waitForEnd ]
-]
-
-{ #category : 'private' }
-WasmWorker >> waitForEnd [
-	"Whatever interrupts this, it is left only when my process is free. The first line matters when an exception kept #handOver from its last one."
-
-	self lowerClient.
-	[ task isNil ] whileFalse: [ [ self handOver ] ifCurtailed: [ self waitForEnd ] ]
+		[ aTask isOver ] whileFalse: [
+				isBusy ifFalse: [ self raiseClientOf: aTask ].
+				hasTask signal.
+				aTask wait ].
+		self lowerClientOf: aTask ] ifCurtailed: [ self leave: aTask ]
 ]
 
 { #category : 'private' }
 WasmWorker >> work [
-	"My client is not there when something interrupted it."
 
+	| task |
 	hasTask wait.
-	task ifNil: [ ^ self ].
-	self lowerClient.
-	task ensure: [
-			task := nil.
-			isFree isEmpty ifFalse: [ self raiseClient ].
-			isFree signal ]
+	[ (task := self nextTask) isNil ] whileFalse: [ self evaluateTask: task ]
 ]
