@@ -14,9 +14,9 @@ median of seven rounds.
 
 | What | Time |
 | --- | ---: |
-| Pharo calls a function without arguments | 3.4 microseconds |
-| Pharo calls a function with two numbers and a result | 3.5 microseconds |
-| The module calls a block of Pharo with a number and a result | 28 microseconds |
+| Pharo calls a function without arguments | 3.0 microseconds |
+| Pharo calls a function with two numbers and a result | 3.2 microseconds |
+| The module calls a block of Pharo with a number and a result | 26 microseconds |
 
 A block is eight times slower than a function, because the module is stopped
 and continued around it. So give a module much work in one call, and do not call

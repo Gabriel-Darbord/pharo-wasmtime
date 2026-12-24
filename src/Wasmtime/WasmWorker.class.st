@@ -15,7 +15,7 @@ Example:
 	WasmWorker new evaluate: [ 3 + 4 ] ""7""
 
 Instance variables:
-- process: where I work
+- process: where I work, or nil before the first task and when something ended it
 - tasks: an array of the tasks that I did not take yet. It is replaced, never changed
 - hasTask: the semaphore that tells my process about a task
 - isBusy: whether a task is at work
@@ -51,18 +51,9 @@ WasmWorker >> add: aTask [
 
 { #category : 'private' }
 WasmWorker >> ensureProcess [
-	"Only one process works for me, also when two of my clients find out that there is none."
+	"I never ask a process whether it is terminated: while it runs, it can seem so to a client that is interrupted by it in the middle of the question. See #workAlone."
 
-	| before after |
-	before := process.
-	(before isNil or: [ before isTerminated ]) ifFalse: [ ^ self ].
-	after := [ [ self work ] repeat ] newProcess.
-	after
-		name: 'Wasmtime';
-		priority: self priority.
-	before == process ifFalse: [ ^ self ].
-	process := after.
-	after resume
+	process ifNil: [ [ self workAlone ] forkAt: self priority named: 'Wasmtime' ]
 ]
 
 { #category : 'evaluating' }
@@ -100,8 +91,7 @@ WasmWorker >> initialize [
 	tasks := #(  ).
 	hasTask := Semaphore new.
 	isBusy := false.
-	prioritySlot := Process slotNamed: #priority.
-	self ensureProcess
+	prioritySlot := Process slotNamed: #priority
 ]
 
 { #category : 'private' }
@@ -177,4 +167,15 @@ WasmWorker >> work [
 	| task |
 	hasTask wait.
 	[ (task := self nextTask) isNil ] whileFalse: [ self evaluateTask: task ]
+]
+
+{ #category : 'private' }
+WasmWorker >> workAlone [
+	"The process takes its place itself, and gives it back when something ends it. Two clients can start one at the same time. Then the second one finds the place taken, and ends."
+
+	| active |
+	active := Processor activeProcess.
+	[
+		process == nil ifTrue: [ process := active ].
+		[ process == active ] whileTrue: [ self work ] ] ensure: [ process == active ifTrue: [ process := nil ] ]
 ]

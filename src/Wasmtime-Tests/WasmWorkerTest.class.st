@@ -110,12 +110,40 @@ WasmWorkerTest >> testMoreImportantProcessGoesFirst [
 ]
 
 { #category : 'tests' }
+WasmWorkerTest >> testOneProcessForAllClients [
+	"The more important client comes in at any moment of the other one."
+
+	| processes isOver end |
+	processes := IdentitySet new.
+	isOver := false.
+	[
+		[ isOver ] whileFalse: [
+				1 milliSecond wait.
+				worker evaluate: [ processes add: Processor activeProcess ] ] ] forkAt: Processor activePriority + 1.
+	end := Time millisecondClockValue + 1000.
+	[ Time millisecondClockValue < end ] whileTrue: [ worker evaluate: [ processes add: Processor activeProcess ] ].
+	isOver := true.
+	self assert: processes size equals: 1
+]
+
+{ #category : 'tests' }
 WasmWorkerTest >> testOwnProcess [
 
 	| process |
 	process := worker evaluate: [ Processor activeProcess ].
 	self deny: process identicalTo: Processor activeProcess.
 	self assert: (worker evaluate: [ worker evaluate: [ Processor activeProcess ] ]) identicalTo: process
+]
+
+{ #category : 'tests' }
+WasmWorkerTest >> testSecondProcessEnds [
+	"Two clients can find out at the same time that there is no process."
+
+	| process second |
+	process := worker evaluate: [ Processor activeProcess ].
+	second := [ worker workAlone ] forkAt: Processor activePriority + 1.
+	self assert: second isTerminated.
+	self assert: (worker evaluate: [ Processor activeProcess ]) identicalTo: process
 ]
 
 { #category : 'tests' }
