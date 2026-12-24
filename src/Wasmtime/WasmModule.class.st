@@ -1,0 +1,340 @@
+"
+I am a module of WebAssembly, checked and compiled for this computer. I hold code and no state: make an instance to run it, as many as you want.
+
+Examples:
+
+	| module |
+	module := WasmModule fromText: '(module (func (export ""add"") (param i32 i32) (result i32) local.get 0 local.get 1 i32.add))'.
+	module exports.
+	(module instantiate at: 'add') value: 40 value: 2 ""42""
+
+To compile takes time for a large module, and the image waits. Do it once and keep the result:
+
+	| file |
+	file := FileLocator temp / 'empty.cwasm'.
+	(WasmModule fromText: '(module)') saveCompiledTo: file.
+	WasmModule fromCompiledFile: file
+
+Read only compiled files that you made yourself. They hold code of the processor, and nothing checks what it does.
+
+My memory of C is freed when I am garbage collected, or with #close. After the image is started again, I signal a WasmClosedError.
+
+Instance variables:
+- engine: the WasmEngine that compiled me
+- handle: the wasmtime_module_t of C
+- imports: what I need, an array of WasmImport
+- exports: what I give, an array of WasmExport
+"
+Class {
+	#name : 'WasmModule',
+	#superclass : 'Object',
+	#instVars : [
+		'engine',
+		'handle',
+		'imports',
+		'exports'
+	],
+	#category : 'Wasmtime-Modules',
+	#package : 'Wasmtime',
+	#tag : 'Modules'
+}
+
+{ #category : 'converting' }
+WasmModule class >> bytesFromText: aString [
+	"Translate a module from its text form to its binary form."
+
+	| library bytes |
+	library := WasmRuntime current library.
+	bytes := aString utf8Encoded asByteArray.
+	^ library withBytes: bytes do: [ :text |
+			  library takeBytesFrom: [ :result |
+					  library
+						  check: #wasmtime_wat2wasm
+						  with: {
+								  text.
+								  bytes size.
+								  result }
+						  orSignal: WasmModuleError ] ]
+]
+
+{ #category : 'instance creation' }
+WasmModule class >> fromBytes: aByteArray [
+	"A module in the binary form of WebAssembly. A WasmModuleError says what is wrong with it."
+
+	^ self fromBytes: aByteArray engine: WasmEngine default
+]
+
+{ #category : 'instance creation' }
+WasmModule class >> fromBytes: aByteArray engine: anEngine [
+
+	| address |
+	address := anEngine library withBytes: aByteArray do: [ :bytes |
+			           anEngine library allocate: 8 during: [ :result |
+					           anEngine library
+						           check: #wasmtime_module_new
+						           with: {
+								           anEngine address.
+								           bytes.
+								           aByteArray size.
+								           result }
+						           orSignal: WasmModuleError.
+					           result pointerAtOffset: 0 ] ].
+	^ self on: address engine: anEngine
+]
+
+{ #category : 'instance creation' }
+WasmModule class >> fromCompiledBytes: aByteArray engine: anEngine [
+	"The same rule holds as for #fromCompiledFile:."
+
+	| address |
+	address := anEngine library withBytes: aByteArray do: [ :bytes |
+			           anEngine library allocate: 8 during: [ :result |
+					           anEngine library
+						           check: #wasmtime_module_deserialize
+						           with: {
+								           anEngine address.
+								           bytes.
+								           aByteArray size.
+								           result }
+						           orSignal: WasmModuleError.
+					           result pointerAtOffset: 0 ] ].
+	^ self on: address engine: anEngine
+]
+
+{ #category : 'instance creation' }
+WasmModule class >> fromCompiledFile: aFile [
+	"What #saveCompiledTo: wrote. Give me only files that you trust: they hold code of the processor, and nothing checks what it does.
+	A file of another version of Wasmtime, or for another processor, is refused with a WasmModuleError."
+
+	^ self fromCompiledBytes: (aFile asFileReference binaryReadStreamDo: [ :stream | stream upToEnd ]) engine: WasmEngine default
+]
+
+{ #category : 'instance creation' }
+WasmModule class >> fromFile: aFile [
+	"A module in its binary form, or in its text form."
+
+	| bytes |
+	bytes := aFile asFileReference binaryReadStreamDo: [ :stream | stream upToEnd ].
+	^ (self isBinary: bytes)
+		  ifTrue: [ self fromBytes: bytes ]
+		  ifFalse: [ self fromText: bytes utf8Decoded ]
+]
+
+{ #category : 'instance creation' }
+WasmModule class >> fromText: aString [
+	"A module in the text form of WebAssembly."
+
+	^ self fromBytes: (self bytesFromText: aString)
+]
+
+{ #category : 'instance creation' }
+WasmModule class >> fromText: aString engine: anEngine [
+
+	^ self fromBytes: (self bytesFromText: aString) engine: anEngine
+]
+
+{ #category : 'testing' }
+WasmModule class >> isBinary: aByteArray [
+
+	^ aByteArray beginsWith: #[ 0 97 115 109 ]
+]
+
+{ #category : 'private' }
+WasmModule class >> on: anAddress engine: anEngine [
+
+	^ self new
+		  address: anAddress engine: anEngine;
+		  yourself
+]
+
+{ #category : 'testing' }
+WasmModule class >> validate: aByteArray [
+	"Check a module without compiling it. Signal a WasmModuleError when something is wrong."
+
+	| engine |
+	engine := WasmEngine default.
+	engine library withBytes: aByteArray do: [ :bytes |
+			engine library
+				check: #wasmtime_module_validate
+				with: {
+						engine address.
+						bytes.
+						aByteArray size }
+				orSignal: WasmModuleError ]
+]
+
+{ #category : 'accessing' }
+WasmModule >> address [
+
+	^ handle address
+]
+
+{ #category : 'initialization' }
+WasmModule >> address: anAddress engine: anEngine [
+
+	engine := anEngine.
+	handle := engine runtime
+		          own: anAddress
+		          releasedBy: #wasmtime_module_delete
+		          named: 'module'
+		          for: self.
+	self readImports.
+	self readExports
+]
+
+{ #category : 'releasing' }
+WasmModule >> close [
+	"Free my memory of C now. My instances go on."
+
+	handle release
+]
+
+{ #category : 'saving' }
+WasmModule >> compiledBytes [
+	"The code of the processor that I was compiled to. See WasmModule class>>#fromCompiledFile:."
+
+	^ self library takeBytesFrom: [ :vector |
+			  self library
+				  check: #wasmtime_module_serialize
+				  with: {
+						  self address.
+						  vector }
+				  orSignal: WasmModuleError ]
+]
+
+{ #category : 'accessing' }
+WasmModule >> engine [
+
+	^ engine
+]
+
+{ #category : 'accessing' }
+WasmModule >> exportNamed: aString [
+
+	^ exports detect: [ :each | each name = aString ]
+]
+
+{ #category : 'accessing' }
+WasmModule >> exports [
+	"What I give, an array of WasmExport in the order of the module."
+
+	^ exports
+]
+
+{ #category : 'accessing' }
+WasmModule >> imports [
+	"What I need, an array of WasmImport in the order of the module."
+
+	^ imports
+]
+
+{ #category : 'private' }
+WasmModule >> importsDo: aBlock [
+	"Give the block each WasmImport with its wasm_externtype_t of C, which is gone afterwards."
+
+	self withVectorFrom: #wasmtime_module_imports releasedBy: #wasm_importtype_vec_delete do: [ :addresses |
+			addresses do: [ :address |
+					| type |
+					type := self library call: #wasm_importtype_type with: { address }.
+					aBlock
+						value: (WasmImport
+								 moduleName: (self nameFrom: #wasm_importtype_module of: address)
+								 name: (self nameFrom: #wasm_importtype_name of: address)
+								 type: (WasmExternType readExternType: type library: self library))
+						value: type ] ]
+]
+
+{ #category : 'instantiating' }
+WasmModule >> instantiate [
+	"A new instance in a store of its own, with the limits of a new WasmStore. It gets nothing: a WasmLinkError says what is missing when I need something."
+
+	^ self instantiateIn: (WasmStore on: engine)
+]
+
+{ #category : 'instantiating' }
+WasmModule >> instantiateIn: aStore [
+
+	^ self instantiateIn: aStore with: [ :none |  ]
+]
+
+{ #category : 'instantiating' }
+WasmModule >> instantiateIn: aStore with: aBlock [
+
+	| given |
+	given := WasmImports in: aStore.
+	aBlock value: given.
+	^ given instantiate: self
+]
+
+{ #category : 'instantiating' }
+WasmModule >> instantiateWith: aBlock [
+	"A new instance in a store of its own. The block gets the WasmImports, and says there what I get."
+
+	^ self instantiateIn: (WasmStore on: engine) with: aBlock
+]
+
+{ #category : 'testing' }
+WasmModule >> isOpen [
+
+	^ handle isOpen
+]
+
+{ #category : 'private' }
+WasmModule >> library [
+
+	^ engine library
+]
+
+{ #category : 'private' }
+WasmModule >> nameFrom: aName of: anAddress [
+
+	^ self library stringOfVector: (self library call: aName with: { anAddress })
+]
+
+{ #category : 'printing' }
+WasmModule >> printOn: aStream [
+
+	super printOn: aStream.
+	aStream << '(' << imports size asString << ' imports, ' << exports size asString << ' exports)'
+]
+
+{ #category : 'initialization' }
+WasmModule >> readExports [
+
+	exports := self withVectorFrom: #wasmtime_module_exports releasedBy: #wasm_exporttype_vec_delete do: [ :addresses |
+			           addresses collect: [ :address |
+					           WasmExport
+						           name: (self nameFrom: #wasm_exporttype_name of: address)
+						           type:
+						           (WasmExternType
+							            readExternType: (self library call: #wasm_exporttype_type with: { address })
+							            library: self library) ] ]
+]
+
+{ #category : 'initialization' }
+WasmModule >> readImports [
+
+	imports := OrderedCollection new.
+	self importsDo: [ :import :native | imports add: import ].
+	imports := imports asArray
+]
+
+{ #category : 'saving' }
+WasmModule >> saveCompiledTo: aFile [
+	"Keep what the compilation gave. WasmModule class>>#fromCompiledFile: reads it in a moment."
+
+	| file |
+	file := aFile asFileReference.
+	file ensureDelete.
+	file binaryWriteStreamDo: [ :stream | stream nextPutAll: self compiledBytes ]
+]
+
+{ #category : 'private' }
+WasmModule >> withVectorFrom: aName releasedBy: aReleaser do: aBlock [
+
+	^ self library allocate: 16 during: [ :vector |
+			  self library call: aName with: {
+					  self address.
+					  vector }.
+			  [ aBlock value: (self library addressesOfVector: vector) ] ensure: [ self library call: aReleaser with: { vector } ] ]
+]

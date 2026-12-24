@@ -1,0 +1,49 @@
+"
+I am i32 or i64. A module does not say whether an integer has a sign: I take both forms, such as -1 and 4294967295 for i32, and answer the one with a sign.
+
+Example:
+
+	(WasmValueType named: #i32) signed: 4294967295 ""-1""
+
+Instance variables:
+- limit: the first number that is too large, such as 2 ** 32
+"
+Class {
+	#name : 'WasmIntegerType',
+	#superclass : 'WasmValueType',
+	#instVars : [
+		'limit'
+	],
+	#category : 'Wasmtime-Types',
+	#package : 'Wasmtime',
+	#tag : 'Types'
+}
+
+{ #category : 'testing' }
+WasmIntegerType >> includes: anObject [
+
+	^ anObject isInteger and: [ anObject < limit and: [ anObject * 2 >= limit negated ] ]
+]
+
+{ #category : 'initialization' }
+WasmIntegerType >> limit: aNumber [
+
+	limit := aNumber
+]
+
+{ #category : 'converting' }
+WasmIntegerType >> signed: anInteger [
+	"The same bits, read as a number with a sign."
+
+	^ anInteger * 2 < limit
+		  ifTrue: [ anInteger ]
+		  ifFalse: [ anInteger - limit ]
+]
+
+{ #category : 'writing' }
+WasmIntegerType >> write: anObject to: anAddress offset: anOffset in: aStore [
+
+	(self includes: anObject) ifFalse: [ ^ self refuse: anObject ].
+	anAddress uint8AtOffset: anOffset put: kind.
+	anAddress int64AtOffset: anOffset + 8 put: (self signed: anObject)
+]

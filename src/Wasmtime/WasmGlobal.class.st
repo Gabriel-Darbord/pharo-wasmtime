@@ -1,0 +1,86 @@
+"
+I am a global variable of a module.
+
+Example:
+
+	| counter |
+	counter := ((WasmModule fromText: '(module (global (export ""counter"") (mut i32) (i32.const 5)))') instantiate) at: 'counter'.
+	counter value: counter value + 1.
+	counter value ""6""
+
+The module can have made it a constant. To change it then signals a WasmError.
+"
+Class {
+	#name : 'WasmGlobal',
+	#superclass : 'WasmExtern',
+	#category : 'Wasmtime-Running',
+	#package : 'Wasmtime',
+	#tag : 'Running'
+}
+
+{ #category : 'instance creation' }
+WasmGlobal class >> in: aStore type: aType value: anObject [
+	"A new global variable, to give to modules. The type is a WasmGlobalType."
+
+	| library |
+	library := aStore library.
+	^ aStore evaluate: [
+			  library allocate: 64 during: [ :native |
+					  [
+						  aType content
+							  write: anObject
+							  to: native
+							  offset: 0
+							  in: aStore.
+						  aType withNativeFrom: aStore engine do: [ :nativeType |
+								  library check: #wasmtime_global_new with: {
+										  aStore context.
+										  nativeType.
+										  native.
+										  (native + 32) } ] ] ensure: [ library call: #wasmtime_val_unroot with: { native } ].
+					  self in: aStore native: (native copyFrom: 33 to: 56) ] ]
+]
+
+{ #category : 'accessing' }
+WasmGlobal class >> kind [
+
+	^ 1
+]
+
+{ #category : 'accessing' }
+WasmGlobal >> kindName [
+
+	^ 'global'
+]
+
+{ #category : 'evaluating' }
+WasmGlobal >> value [
+
+	^ store evaluate: [
+			  store library allocate: 32 during: [ :result |
+					  store library call: #wasmtime_global_get with: {
+							  store context.
+							  nativeAddress.
+							  result }.
+					  [ WasmValueType readValueAt: result offset: 0 in: store ] ensure: [
+						  store library call: #wasmtime_val_unroot with: { result } ] ] ]
+]
+
+{ #category : 'accessing' }
+WasmGlobal >> value: anObject [
+
+	| content |
+	content := self type content.
+	store evaluate: [
+			store library allocate: 32 during: [ :value |
+					[
+						content
+							write: anObject
+							to: value
+							offset: 0
+							in: store.
+						store library check: #wasmtime_global_set with: {
+								store context.
+								nativeAddress.
+								value } ] ensure: [ store library call: #wasmtime_val_unroot with: { value } ] ] ]
+]
