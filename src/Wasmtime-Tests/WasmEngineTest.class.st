@@ -1,5 +1,7 @@
 "
 I check the engines and their configurations.
+
+	WasmEngineTest suite run
 "
 Class {
 	#name : 'WasmEngineTest',

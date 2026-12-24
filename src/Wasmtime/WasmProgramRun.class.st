@@ -120,6 +120,33 @@ WasmProgramRun >> initialize [
 	systems := Dictionary new
 ]
 
+{ #category : 'inspecting' }
+WasmProgramRun >> inspectionErrors: aBuilder [
+
+	<inspectorPresentationOrder: 1 title: 'Errors'>
+	^ self paneOf: self errorOutput on: aBuilder
+]
+
+{ #category : 'inspecting' }
+WasmProgramRun >> inspectionErrorsContext: aContext [
+
+	aContext active: (program errorOutput isNil and: [ errorOutput contents isNotEmpty ])
+]
+
+{ #category : 'inspecting' }
+WasmProgramRun >> inspectionOutput: aBuilder [
+
+	<inspectorPresentationOrder: 0 title: 'Output'>
+	^ self paneOf: self output on: aBuilder
+]
+
+{ #category : 'inspecting' }
+WasmProgramRun >> inspectionOutputContext: aContext [
+	"A stream that the WasmProgram named can be a file or a socket: I do not read it."
+
+	aContext active: program output isNil
+]
+
 { #category : 'private' }
 WasmProgramRun >> invalidArgument [
 	"The number of the error __WASI_ERRNO_INVAL."
@@ -166,6 +193,20 @@ WasmProgramRun >> outputFor: aFile [
 WasmProgramRun >> outputText [
 
 	^ self output utf8Decoded
+]
+
+{ #category : 'inspecting' }
+WasmProgramRun >> paneOf: someBytes on: aBuilder [
+	"The bytes as text, or as they are when they are no text."
+
+	| text |
+	text := [ someBytes utf8Decoded ]
+		        on: ZnCharacterEncodingError
+		        do: [ :error | someBytes printString ].
+	^ aBuilder newText
+		  text: text;
+		  beNotEditable;
+		  yourself
 ]
 
 { #category : 'printing' }
@@ -261,7 +302,7 @@ WasmProgramRun >> waitFor: count subscriptionsAt: anOffset of: memory eventsAt: 
 	subscriptions do: [ :each | each startWith: [ :clock | self nowOn: clock from: memory ] ].
 	store waitUntil: (subscriptions collect: [ :each | each end ]) min.
 	ready := subscriptions select: [ :each | each isOver ].
-	ready withIndexDo: [ :each :index | memory bytesAt: index - 1 * 32 + anEventOffset put: each event ].
+	ready withIndexDo: [ :each :index | memory bytesAt: (index - 1) * 32 + anEventOffset put: each event ].
 	memory uint32AtOffset: aReadyOffset put: ready size.
 	^ 0
 ]

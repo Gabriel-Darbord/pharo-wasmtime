@@ -1,7 +1,7 @@
 "
 I run the examples in the class comments: each group of lines that begin with a tab. Example:
 
-	WasmCommentTest run: #testEachClassHasAComment
+	WasmCommentTest run: #testEachExampleRuns
 "
 Class {
 	#name : 'WasmCommentTest',
@@ -14,19 +14,20 @@ Class {
 { #category : 'private' }
 WasmCommentTest >> classes [
 
-	^ #( 'Wasmtime' ) flatCollect: [ :name | (PackageOrganizer default packageNamed: name) definedClasses ]
+	^ #( 'Wasmtime' 'Wasmtime-Examples' 'Wasmtime-Development' 'Wasmtime-Tests' ) flatCollect: [ :name |
+		  (PackageOrganizer default packageNamed: name) definedClasses ]
 ]
 
 { #category : 'private' }
-WasmCommentTest >> classesWithoutARun [
-	"Their examples need a file that is not everywhere, or the network."
+WasmCommentTest >> classesToRun [
+	"The examples of the others need a file that is not everywhere, the network, or a long time."
 
-	^ {
-		  WasmBinaryFormat.
-		  WasmDownloader.
-		  WasmLibrary.
-		  WasmWrongArchitectureError.
-		  WasmWrongVersionError }
+	^ (PackageOrganizer default packageNamed: 'Wasmtime') definedClasses copyWithoutAll: {
+			  WasmBinaryFormat.
+			  WasmDownloader.
+			  WasmLibrary.
+			  WasmWrongArchitectureError.
+			  WasmWrongVersionError }
 ]
 
 { #category : 'private' }
@@ -55,7 +56,7 @@ WasmCommentTest >> testEachExampleRuns [
 	| failures |
 	self needLibrary.
 	failures := OrderedCollection new.
-	(self classes copyWithoutAll: self classesWithoutARun) do: [ :each |
+	self classesToRun do: [ :each |
 			(self examplesOf: each) do: [ :example |
 					[ self class compiler evaluate: example ]
 						on: Error

@@ -1,5 +1,7 @@
 "
 I am the configuration that must never be used in an image with work in it: Wasmtime finds traps with the signals of the processor, as it does by default. The VM catches the same signals, and can end. I exist to show that, in a process of its own: see WasmSurvivalCheck.
+
+	WasmSurvivalCheck new runWithSignals
 "
 Class {
 	#name : 'WasmSignalConfiguration',

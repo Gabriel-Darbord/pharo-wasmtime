@@ -18,14 +18,12 @@ The archives for macOS and Linux are in the format xz, which Pharo cannot read. 
 
 Instance variables:
 - target: the system and the processor, such as 'Linux x64'
-- directory: where to unpack
 "
 Class {
 	#name : 'WasmDownloader',
-	#superclass : 'Object',
+	#superclass : 'WasmArchiveDownloader',
 	#instVars : [
-		'target',
-		'directory'
+		'target'
 	],
 	#category : 'Wasmtime-Library',
 	#package : 'Wasmtime',
@@ -76,62 +74,16 @@ WasmDownloader >> archiveName [
 	^ self archive first
 ]
 
-{ #category : 'private' }
-WasmDownloader >> check: aFile [
-
-	| found |
-	found := (SHA256 hashMessage: (aFile binaryReadStreamDo: [ :stream | stream upToEnd ])) hex.
-	found = self checksum ifFalse: [
-			WasmLibraryError signal: ('{1} is not the archive {2}, or it is damaged: its SHA-256 is {3} instead of {4}.' format: {
-						 aFile fullName.
-						 self archiveName.
-						 found.
-						 self checksum }) ]
-]
-
 { #category : 'accessing' }
 WasmDownloader >> checksum [
 
 	^ self archive second
 ]
 
-{ #category : 'accessing' }
-WasmDownloader >> directory [
-
-	^ directory
-]
-
-{ #category : 'accessing' }
-WasmDownloader >> directory: aFile [
-
-	directory := aFile asFileReference
-]
-
-{ #category : 'downloading' }
-WasmDownloader >> download [
-	"Download the archive, check it, unpack it, and answer the file of the library."
-
-	| file |
-	directory ensureCreateDirectory.
-	file := directory / self archiveName.
-	^ [
-		  self downloadTo: file.
-		  self install: file ] ensure: [ file ensureDelete ]
-]
-
 { #category : 'private' }
-WasmDownloader >> downloadTo: aFile [
+WasmDownloader >> errorClass [
 
-	[
-		ZnClient new
-			enforceHttpSuccess: true;
-			url: self url;
-			downloadTo: aFile ]
-		on: Error
-		do: [ :error |
-				WasmLibraryError signal: ('{1} cannot be downloaded: {2}' format: {
-							 self url.
-							 error description }) ]
+	^ WasmLibraryError
 ]
 
 { #category : 'initialization' }

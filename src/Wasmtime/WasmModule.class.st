@@ -244,6 +244,37 @@ WasmModule >> importsDo: aBlock [
 						value: type ] ]
 ]
 
+{ #category : 'inspecting' }
+WasmModule >> inspectionExports: aBuilder [
+
+	<inspectorPresentationOrder: 0 title: 'Exports'>
+	^ aBuilder newTable
+		  addColumn: (SpStringTableColumn title: 'Name' evaluated: [ :each | each name ]);
+		  addColumn: (SpStringTableColumn title: 'Kind' evaluated: [ :each | each type kindName ]);
+		  addColumn: (SpStringTableColumn title: 'Type' evaluated: [ :each | each type printString ]);
+		  items: exports;
+		  yourself
+]
+
+{ #category : 'inspecting' }
+WasmModule >> inspectionImports: aBuilder [
+
+	<inspectorPresentationOrder: 1 title: 'Imports'>
+	^ aBuilder newTable
+		  addColumn: (SpStringTableColumn title: 'Module' evaluated: [ :each | each moduleName ]);
+		  addColumn: (SpStringTableColumn title: 'Name' evaluated: [ :each | each name ]);
+		  addColumn: (SpStringTableColumn title: 'Kind' evaluated: [ :each | each type kindName ]);
+		  addColumn: (SpStringTableColumn title: 'Type' evaluated: [ :each | each type printString ]);
+		  items: imports;
+		  yourself
+]
+
+{ #category : 'inspecting' }
+WasmModule >> inspectionImportsContext: aContext [
+
+	aContext active: imports isNotEmpty
+]
+
 { #category : 'instantiating' }
 WasmModule >> instantiate [
 	"A new instance in a store of its own, with the limits of a new WasmStore. It gets nothing: a WasmLinkError says what is missing when I need something."
@@ -340,14 +371,17 @@ WasmModule >> run: aProgram in: aStore [
 	^ run
 ]
 
-{ #category : 'saving' }
+{ #category : 'compiled code' }
 WasmModule >> saveCompiledTo: aFile [
-	"Keep what the compilation gave. WasmModule class>>#fromCompiledFile: reads it in a moment."
+	"Keep what the compilation gave. WasmModule class>>#fromCompiledFile: reads it in a moment. The file takes its name when it is whole, because half of it must never be run."
 
-	| file |
+	| file part |
 	file := aFile asFileReference.
+	part := file parent / (file basename , '.part').
+	part ensureDelete.
+	part binaryWriteStreamDo: [ :stream | stream nextPutAll: self compiledBytes ].
 	file ensureDelete.
-	file binaryWriteStreamDo: [ :stream | stream nextPutAll: self compiledBytes ]
+	part moveTo: file
 ]
 
 { #category : 'private' }

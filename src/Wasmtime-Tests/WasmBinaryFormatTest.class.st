@@ -1,5 +1,7 @@
 "
 I check what is read in the first bytes of a native library, for each format.
+
+	WasmBinaryFormatTest suite run
 "
 Class {
 	#name : 'WasmBinaryFormatTest',

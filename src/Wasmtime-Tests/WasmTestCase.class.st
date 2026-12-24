@@ -31,9 +31,24 @@ WasmTestCase >> instanceFrom: aText [
 ]
 
 { #category : 'testing' }
+WasmTestCase >> isDownloadAllowed [
+
+	^ OSEnvironment current includesKey: 'WASMTIME_DOWNLOAD'
+]
+
+{ #category : 'testing' }
 WasmTestCase >> isOnContinuousIntegration [
 
 	^ OSEnvironment current includesKey: 'CI'
+]
+
+{ #category : 'running' }
+WasmTestCase >> needCommand [
+	"Answer the path of the command wasmtime, or skip the test."
+
+	^ OSEnvironment current
+		  at: 'WASMTIME_COMMAND'
+		  ifAbsent: [ self skipFor: 'The environment variable WASMTIME_COMMAND does not name the command wasmtime.' ]
 ]
 
 { #category : 'running' }
@@ -43,10 +58,24 @@ WasmTestCase >> needLibrary [
 	^ [ WasmRuntime current ]
 		  on: WasmLibraryNotFoundError
 		  do: [ :error |
-				  (OSEnvironment current includesKey: 'WASMTIME_DOWNLOAD') ifFalse: [ self skipFor: error messageText ].
+				  self isDownloadAllowed ifFalse: [ self skipFor: error messageText ].
 				  self timeLimit: 10 minutes.
 				  WasmDownloader new download.
 				  error retry ]
+]
+
+{ #category : 'running' }
+WasmTestCase >> needModuleOf: aPublishedModuleClass [
+	"Answer an instance, or skip the test when its module was not downloaded."
+
+	| published |
+	self needLibrary.
+	published := aPublishedModuleClass new.
+	published file exists ifTrue: [ ^ published ].
+	self isDownloadAllowed ifFalse: [ self skipFor: 'The module of ' , aPublishedModuleClass name , ' was not downloaded.' ].
+	self timeLimit: 10 minutes.
+	published download.
+	^ published
 ]
 
 { #category : 'running' }

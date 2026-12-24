@@ -1,6 +1,8 @@
 "
 I check how the library is found, and what is said when it is absent, built for another system, or of another version.
 
+	WasmLibraryTest suite run
+
 Instance variables:
 - path: the path of the user before the test
 - variable: the environment variable before the test

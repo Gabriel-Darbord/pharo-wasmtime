@@ -1,5 +1,7 @@
 "
 I unpack an archive that a test made, whatever its checksum.
+
+	(WasmDownloaderTest selector: #testTheLibraryIsUnpackedWhole) run
 "
 Class {
 	#name : 'WasmUncheckedDownloader',

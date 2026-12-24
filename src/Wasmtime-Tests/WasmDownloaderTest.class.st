@@ -1,6 +1,8 @@
 "
 I check the choice of the archive, its checksum and how it is unpacked. I download nothing.
 
+	WasmDownloaderTest suite run
+
 Instance variables:
 - directory: a directory of the disk, which is deleted after the test
 "

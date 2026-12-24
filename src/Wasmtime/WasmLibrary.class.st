@@ -462,6 +462,6 @@ WasmLibrary >> withCStrings: aCollection do: aBlock [
 						  text := texts addLast: (ExternalAddress allocate: bytes size + 1).
 						  LibC memCopy: bytes to: text size: bytes size.
 						  text uint8AtOffset: bytes size put: 0.
-						  table pointerAtOffset: index - 1 * 8 put: text ].
+						  table pointerAtOffset: (index - 1) * 8 put: text ].
 				  aBlock value: table ] ] ensure: [ texts do: [ :each | each free ] ]
 ]
