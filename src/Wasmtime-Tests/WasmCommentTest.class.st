@@ -35,10 +35,13 @@ WasmCommentTest >> examplesOf: aClass [
 
 	| examples current |
 	examples := OrderedCollection new.
+	current := nil.
 	aClass comment linesDo: [ :line |
 			(line beginsWith: String tab)
 				ifTrue: [
-						current ifNil: [ current := examples add: OrderedCollection new ].
+						current ifNil: [
+								current := OrderedCollection new.
+								examples add: current ].
 						current add: line ]
 				ifFalse: [ line ifNotEmpty: [ current := nil ] ] ].
 	^ examples collect: [ :lines | String cr join: lines ]

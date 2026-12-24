@@ -92,7 +92,9 @@ WasmDocumentationTest >> testLinks [
 			(page contents allRegexMatches: '\]\([^):]+\)') do: [ :match |
 					| link |
 					link := match copyFrom: 3 to: match size - 1.
-					self assert: (page parent resolve: link) exists description: page basename , ' names ' , link ] ]
+					self assert: (page parent resolve: link) exists description: ('{1} names {2}' format: {
+								 page basename.
+								 link }) ] ]
 ]
 
 { #category : 'private' }
