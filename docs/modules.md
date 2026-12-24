@@ -89,6 +89,6 @@ short uses of a module, make a store for each of them. `instantiate` and
 ## After the image was saved and started again
 
 The memory of Wasmtime is not in the image. When the image starts again, each
-module, store and instance of before signals a `WasmClosedError` when it is used,
-and nothing else happens. A call that ran during the save ends with the same error.
+module, component, store, instance and resource of before signals a `WasmClosedError`
+when it is used, and nothing else happens. A call that ran during the save ends with the same error.
 Make the modules again, for example from their compiled code.

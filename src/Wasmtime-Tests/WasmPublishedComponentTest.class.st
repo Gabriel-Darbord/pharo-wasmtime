@@ -104,6 +104,20 @@ WasmPublishedComponentTest >> testHtml [
 | b |' withUnixLineEndings) includesSubstring: '<td>b</td>')
 ]
 
+{ #category : 'tests' }
+WasmPublishedComponentTest >> testInstallMakesTheFolder [
+
+	| published source folder |
+	source := (self needComponentOf: WasmMarkdown) file.
+	folder := FileLocator temp asFileReference / ('wasmtime-install-' , UUID new asString36).
+	published := WasmMarkdown new
+		             directory: folder / 'modules';
+		             yourself.
+	[
+		published install: source.
+		self assert: published file binaryReadStream upToEnd equals: source binaryReadStream upToEnd ] ensure: [ folder ensureDeleteAll ]
+]
+
 { #category : 'tests - markdown' }
 WasmPublishedComponentTest >> testLargeText [
 

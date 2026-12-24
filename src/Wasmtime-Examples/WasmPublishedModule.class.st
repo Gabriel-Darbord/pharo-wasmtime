@@ -97,6 +97,7 @@ WasmPublishedModule >> install: aFile [
 	bytes := self moduleIn: (aFile binaryReadStreamDo: [ :stream | stream upToEnd ]).
 	self compiledFile ensureDelete.
 	self file ensureDelete.
+	self file parent ensureCreateDirectory.
 	self file binaryWriteStreamDo: [ :stream | stream nextPutAll: bytes ].
 	self class module: nil.
 	^ self file

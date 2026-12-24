@@ -103,10 +103,11 @@ WasmComponentCall >> pause [
 
 { #category : 'running' }
 WasmComponentCall >> run [
-	"What the user wrote for the end of a resource is evaluated when I am over, whatever ended me."
+	"To ask for the context signals an error when the store is closed, before one about the arguments. What the user wrote for the end of a resource is evaluated when I am over, whatever ended me."
 
 	| components |
 	^ store critical: [
+			  store context.
 			  components := store components.
 			  components
 				  checkUsable;

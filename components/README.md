@@ -20,6 +20,8 @@ scripts/build_components.sh
 
 It needs Docker. All tools have a fixed version, so the same sources give the same bytes:
 `scripts/build_components.sh --check` builds them again and compares.
+The Rust compiler gives other bytes on another processor. The files here were made on arm64,
+so compare them on arm64.
 
 ## Licences
 

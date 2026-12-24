@@ -240,7 +240,7 @@ WasmComponentResourceTest >> testThingAfterTheStore [
 	instance store close.
 	self deny: thing isOpen.
 	thing close.
-	self should: [ (thing at: 'read') value ] raise: WasmError
+	self should: [ (thing at: 'read') value ] raise: WasmClosedError
 ]
 
 { #category : 'tests - of the component' }

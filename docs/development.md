@@ -64,7 +64,7 @@ They need an image with the group `all` that finds the library.
 | --- | --- |
 | `scripts/run_suite.sh <vm> <image> [wasmtime]` | the three [test suites](test-suite.md) |
 | `scripts/check_image.sh <vm> <image> [wasmtime]` | 100,000 calls that trap, 10,000 modules made and dropped, 100,000 resources of components for each way to drop them, and 20,000 random values to a component and back. It fails when a result is wrong, when something is not freed or is freed twice, or when the memory of the process grows |
-| `scripts/check_restart.sh <vm> <image>` | saves an image with modules and running calls, starts it again, and uses them |
+| `scripts/check_restart.sh <vm> <image>` | saves an image with modules, components and running calls, starts it again, and uses them |
 | `scripts/measure_settings.sh <wasmtime>` | what the settings [cost](speed.md) |
 | `scripts/measure_values.py <component>` | what the calls of a component [cost](speed.md) from Python |
 | `scripts/build_components.sh [--check]` | builds the [components](../components/README.md) with Docker, or compares them with their sources |
