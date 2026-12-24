@@ -70,7 +70,7 @@ WasmResource class >> on: aHandle [
 WasmResource >> at: aName [
 	"My method with this name, a WasmComponentFunction that has me as its first argument already."
 
-	^ (self interface functionNamed: '[method]' , self type name , '.' , aName) for: self
+	^ (self interface methodNamed: aName of: self type) for: self
 ]
 
 { #category : 'releasing' }

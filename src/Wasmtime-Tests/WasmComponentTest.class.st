@@ -144,6 +144,52 @@ WasmComponentTest >> testModuleIsNoComponent [
 ]
 
 { #category : 'tests' }
+WasmComponentTest >> testNamesOfAddedFunctions [
+	"The component can have functions with the names of those that I add, and keeps them."
+
+	| component |
+	component := WasmComponent fromText: '(component
+	(core module $code (func (export "run")) (func (export "take") (param i32)))
+	(core instance $code (instantiate $code))
+	(func (export "pharo-drop-1") (canon lift (core func $code "run"))))'.
+	self assert: component exports keys asArray equals: #( 'pharo-drop-1' ).
+	self assert: (component instantiate at: 'pharo-drop-1') value isNil
+]
+
+{ #category : 'tests' }
+WasmComponentTest >> testNamesOfAddedFunctionsForResources [
+	"pharo-drop-1 has the name and the type of an added function, but it belongs to the component and stays."
+
+	| component |
+	component := WasmComponent fromText: '(component
+	(type $r (resource (rep i32)))
+	(core func $new (canon resource.new $r))
+	(core func $drop (canon resource.drop $r))
+	(core module $code
+		(import "" "new" (func $new (param i32) (result i32)))
+		(import "" "drop" (func $drop (param i32)))
+		(global $count (mut i32) (i32.const 0))
+		(func (export "new") (param i32) (result i32) (call $new (local.get 0)))
+		(func (export "take") (param i32) (global.set $count (i32.add (global.get $count) (i32.const 1))) (call $drop (local.get 0)))
+		(func (export "count") (result i32) (global.get $count)))
+	(core instance $code (instantiate $code (with "" (instance (export "new" (func $new)) (export "drop" (func $drop))))))
+	(export $thing "thing" (type $r))
+	(func (export "[constructor]thing") (param "number" u32) (result (own $thing)) (canon lift (core func $code "new")))
+	(func (export "pharo-drop-1") (param "it" (own $thing)) (canon lift (core func $code "take")))
+	(func (export "count") (result u32) (canon lift (core func $code "count"))))'.
+	{
+		component.
+		(WasmComponent fromCompiledBytes: component compiledBytes engine: WasmEngine default) } do: [ :each |
+			| instance |
+			self assert: each exports keys asArray equals: #( 'thing' '[constructor]thing' 'pharo-drop-1' 'count' ).
+			instance := each instantiate.
+			((instance at: 'thing') value: 7) close.
+			self assert: (instance at: 'count') value equals: 0.
+			(instance at: 'pharo-drop-1') value: ((instance at: 'thing') value: 7).
+			self assert: (instance at: 'count') value equals: 1 ]
+]
+
+{ #category : 'tests' }
 WasmComponentTest >> testResourceOfATypeOnly [
 	"A component can export the type of an instance, and no instance. Its resources do not exist."
 

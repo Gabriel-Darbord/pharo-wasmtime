@@ -44,7 +44,7 @@ WasmComponentBinary class >> addDropsTo: aByteArray for: somePaths [
 
 { #category : 'accessing' }
 WasmComponentBinary class >> dropNameFor: anInteger [
-	"The name of a function that I add. No component made by a tool has such a name."
+	"The name of a function that I add. A component made by a tool almost never has such a name."
 
 	^ self dropPrefix , anInteger asString
 ]
@@ -57,13 +57,19 @@ WasmComponentBinary class >> dropPrefix [
 
 { #category : 'converting' }
 WasmComponentBinary >> addDropsFor: somePaths [
+	"A name that the component has already is not taken again."
 
+	| number |
 	self readSections.
+	number := 0.
 	^ ByteArray streamContents: [ :stream |
 			  stream nextPutAll: bytes.
 			  output := stream.
-			  (somePaths select: [ :each | self isReachable: each ]) withIndexDo: [ :path :index |
-				  self writeDropOf: path named: (self class dropNameFor: index) ] ]
+			  somePaths select: [ :each | self isReachable: each ] thenDo: [ :path |
+					  [
+						  number := number + 1.
+						  exports includesKey: (self class dropNameFor: number) ] whileTrue.
+					  self writeDropOf: path named: (self class dropNameFor: number) ] ]
 ]
 
 { #category : 'initialization' }

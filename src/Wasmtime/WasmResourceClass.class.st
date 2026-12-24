@@ -45,7 +45,7 @@ WasmResourceClass class >> in: anInterface type: aResource [
 WasmResourceClass >> at: aName [
 	"The function with this name that belongs to me, and not to one resource. WIT calls it static."
 
-	^ interface functionNamed: '[static]' , type name , '.' , aName
+	^ interface functionNamed: '[static]' , (interface nameOf: type) , '.' , aName
 ]
 
 { #category : 'initialization' }
@@ -59,7 +59,7 @@ WasmResourceClass >> interface: anInterface type: aResource [
 WasmResourceClass >> maker [
 	"The function that makes a resource."
 
-	^ interface functionNamed: '[constructor]' , type name
+	^ interface functionNamed: '[constructor]' , (interface nameOf: type)
 ]
 
 { #category : 'accessing' }

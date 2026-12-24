@@ -67,6 +67,13 @@ WasmWitItem >> definitionNamed: aName from: aGivenInterface for: aLinker [
 	self subclassResponsibility
 ]
 
+{ #category : 'accessing' }
+WasmWitItem >> droppedResource [
+	"The resource that I take for good and do nothing else with, or nil. The functions that WasmComponentBinary adds are such ones."
+
+	^ nil
+]
+
 { #category : 'running' }
 WasmWitItem >> externNamed: aName in: anInterface [
 	"What stands for me in an instance."

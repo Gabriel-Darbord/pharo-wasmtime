@@ -45,6 +45,12 @@ WasmWitHandle class >> readKind: aNumber from: anAddress with: aReader [
 	^ self of: (aReader resourceAt: anAddress) isOwned: aNumber = 21
 ]
 
+{ #category : 'accessing' }
+WasmWitHandle >> droppedResource [
+
+	^ isOwned ifTrue: [ resource ]
+]
+
 { #category : 'testing' }
 WasmWitHandle >> isOwned [
 

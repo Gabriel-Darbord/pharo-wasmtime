@@ -362,10 +362,76 @@ WasmComponentResourceTest >> testThingWhileItIsLent [
 	self assert: self countOfEnds equals: 1
 ]
 
+{ #category : 'tests - of the component' }
+WasmComponentResourceTest >> testThingWithAnotherName [
+	"An interface can give another name to the resource of another one."
+
+	| thing |
+	instance := (WasmComponent fromText: self thingComponentText) instantiate.
+	thing := ((instance at: 'my:app/three') at: 'item') value: 5.
+	self assert: (thing at: 'read') value equals: 1005.
+	thing close.
+	self deny: thing isOpen
+]
+
+{ #category : 'tests - of the component' }
+WasmComponentResourceTest >> testThingsWithTheSameName [
+
+	| thing |
+	instance := (WasmComponent fromText: self thingComponentText) instantiate.
+	#( 'my:app/one' 1001 'my:app/two' 2001 ) pairsDo: [ :name :number |
+			thing := ((instance at: name) at: 'thing') value: 1.
+			self assert: thing names asArray equals: #( 'read' ).
+			self assert: (thing at: 'read') value equals: number.
+			thing close.
+			self deny: thing isOpen ]
+]
+
 { #category : 'support' }
 WasmComponentResourceTest >> thing: aNumber [
 
 	^ (instance at: 'thing') value: aNumber
+]
+
+{ #category : 'support' }
+WasmComponentResourceTest >> thingComponentText [
+	"Two interfaces, each with a resource thing of its own. A third one has the resource of the first one, which it calls item."
+
+	^ '(component
+	(type $r (resource (rep i32)))
+	(type $s (resource (rep i32)))
+	(core func $new-r (canon resource.new $r))
+	(core func $new-s (canon resource.new $s))
+	(core module $code
+		(import "" "new-r" (func $r (param i32) (result i32)))
+		(import "" "new-s" (func $s (param i32) (result i32)))
+		(func (export "new-r") (param i32) (result i32) (call $r (local.get 0)))
+		(func (export "new-s") (param i32) (result i32) (call $s (local.get 0)))
+		(func (export "read-r") (param i32) (result i32) (i32.add (local.get 0) (i32.const 1000)))
+		(func (export "read-s") (param i32) (result i32) (i32.add (local.get 0) (i32.const 2000))))
+	(core instance $code (instantiate $code (with "" (instance (export "new-r" (func $new-r)) (export "new-s" (func $new-s))))))
+	(func $make-r (param "n" u32) (result (own $r)) (canon lift (core func $code "new-r")))
+	(func $make-s (param "n" u32) (result (own $s)) (canon lift (core func $code "new-s")))
+	(func $read-r (param "self" (borrow $r)) (result u32) (canon lift (core func $code "read-r")))
+	(func $read-s (param "self" (borrow $s)) (result u32) (canon lift (core func $code "read-s")))
+	(component $things
+		(import "thing" (type $x (sub resource)))
+		(import "make" (func $make (param "n" u32) (result (own $x))))
+		(import "read" (func $read (param "self" (borrow $x)) (result u32)))
+		(export $y "thing" (type $x))
+		(export "[constructor]thing" (func $make) (func (param "n" u32) (result (own $y))))
+		(export "[method]thing.read" (func $read) (func (param "self" (borrow $y)) (result u32))))
+	(component $items
+		(import "thing" (type $x (sub resource)))
+		(import "make" (func $make (param "n" u32) (result (own $x))))
+		(export $y "item" (type $x))
+		(export "[constructor]item" (func $make) (func (param "n" u32) (result (own $y)))))
+	(instance $one (instantiate $things (with "thing" (type $r)) (with "make" (func $make-r)) (with "read" (func $read-r))))
+	(instance $two (instantiate $things (with "thing" (type $s)) (with "make" (func $make-s)) (with "read" (func $read-s))))
+	(instance $three (instantiate $items (with "thing" (type $r)) (with "make" (func $make-r))))
+	(export "my:app/one" (instance $one))
+	(export "my:app/two" (instance $two))
+	(export "my:app/three" (instance $three)))'
 ]
 
 { #category : 'support' }

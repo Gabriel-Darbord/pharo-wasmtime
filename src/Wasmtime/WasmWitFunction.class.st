@@ -76,6 +76,12 @@ WasmWitFunction >> definitionNamed: aName from: aGivenInterface for: aLinker [
 					  yourself ]
 ]
 
+{ #category : 'accessing' }
+WasmWitFunction >> droppedResource [
+
+	^ (resultType isNil and: [ parameterTypes size = 1 ]) ifTrue: [ parameterTypes first droppedResource ]
+]
+
 { #category : 'running' }
 WasmWitFunction >> externNamed: aName in: anInterface [
 
@@ -86,13 +92,6 @@ WasmWitFunction >> externNamed: aName in: anInterface [
 WasmWitFunction >> isConstructor [
 
 	^ name beginsWith: '[constructor]'
-]
-
-{ #category : 'testing' }
-WasmWitFunction >> isFor: aResource [
-	"Whether I am one of the functions of the resource. Its own type is in my first parameter or in my result, but for some it is only in my name."
-
-	^ self isOfResource and: [ self resourceName = aResource name ]
 ]
 
 { #category : 'testing' }

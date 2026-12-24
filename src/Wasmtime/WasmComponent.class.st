@@ -43,7 +43,7 @@ WasmComponent class >> fromBytes: aByteArray engine: anEngine [
 
 	| component paths |
 	component := super fromBytes: aByteArray engine: anEngine.
-	paths := component pathsWithoutDrop.
+	paths := component pathsOfResources.
 	paths ifEmpty: [ ^ component ].
 	component close.
 	^ super fromBytes: (WasmComponentBinary addDropsTo: aByteArray for: paths) engine: anEngine
@@ -85,13 +85,17 @@ WasmComponent class >> refuseOther [
 ]
 
 { #category : 'private' }
-WasmComponent >> collectResourcesIn: someItems path: someNames to: aDictionary [
+WasmComponent >> collectResourcesIn: someItems path: someNames that: aBlock to: aDictionary [
 
 	someItems keysAndValuesDo: [ :name :item |
 			| path |
 			path := someNames copyWith: name.
-			(item isResource and: [ item needsDrop ]) ifTrue: [ aDictionary at: item ifAbsentPut: [ path ] ].
-			self collectResourcesIn: item items path: path to: aDictionary ]
+			(item isResource and: [ aBlock value: item ]) ifTrue: [ aDictionary at: item ifAbsentPut: [ path ] ].
+			self
+				collectResourcesIn: item items
+				path: path
+				that: aBlock
+				to: aDictionary ]
 ]
 
 { #category : 'accessing' }
@@ -163,13 +167,30 @@ WasmComponent >> kindName [
 ]
 
 { #category : 'private' }
-WasmComponent >> pathsWithoutDrop [
-	"The names that lead to each resource of mine that nothing can drop yet."
+WasmComponent >> pathsOfResources [
+	"The names that lead to each resource that I have."
+
+	^ self pathsOfResourcesThat: [ :resource | resource isGiven not ]
+]
+
+{ #category : 'private' }
+WasmComponent >> pathsOfResourcesThat: aBlock [
 
 	| found |
 	found := OrderedDictionary new.
-	self collectResourcesIn: exports path: #(  ) to: found.
+	self
+		collectResourcesIn: exports
+		path: #(  )
+		that: aBlock
+		to: found.
 	^ found values
+]
+
+{ #category : 'private' }
+WasmComponent >> pathsWithoutDrop [
+	"The names that lead to each resource of mine that nothing can drop yet."
+
+	^ self pathsOfResourcesThat: [ :resource | resource needsDrop ]
 ]
 
 { #category : 'printing' }
@@ -213,12 +234,23 @@ WasmComponent >> run: aProgram in: aStore [
 ]
 
 { #category : 'private' }
-WasmComponent >> takeDrops [
-	"The functions that WasmComponentBinary added are no part of what I offer. Each resource knows its own."
+WasmComponent >> takeDrop: anItem named: aName [
+	"Answer whether the item is a function that was added for a resource."
 
-	exports keys
-		select: [ :each | each beginsWith: WasmComponentBinary dropPrefix ]
-		thenDo: [ :name | (exports removeKey: name) parameterTypes first resource dropName: name ]
+	| resource |
+	resource := anItem droppedResource ifNil: [ ^ false ].
+	resource needsDrop ifFalse: [ ^ false ].
+	resource dropName: aName.
+	^ true
+]
+
+{ #category : 'private' }
+WasmComponent >> takeDrops [
+	"The functions that WasmComponentBinary added are no part of what I offer. Each resource knows its own. They come last, so a function of the component itself stays, even with such a name."
+
+	exports associations reverseDo: [ :each |
+			((each key beginsWith: WasmComponentBinary dropPrefix) and: [ self takeDrop: each value named: each key ]) ifTrue: [
+				exports removeKey: each key ] ]
 ]
 
 { #category : 'inspecting' }

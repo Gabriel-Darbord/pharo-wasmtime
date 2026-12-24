@@ -93,8 +93,11 @@ WasmComponentInterface >> functionNamed: aName as: aFunctionType [
 
 { #category : 'accessing' }
 WasmComponentInterface >> functionsOf: aResource [
+	"The type decides and not the name: another interface can have another resource with the same name."
 
-	^ items values select: [ :each | each isFunction and: [ each isFor: aResource ] ]
+	| name |
+	name := self nameOf: aResource ifAbsent: [ ^ #(  ) ].
+	^ items values select: [ :each | each isFunction and: [ each resourceName = name ] ]
 ]
 
 { #category : 'accessing' }
@@ -131,9 +134,28 @@ WasmComponentInterface >> interfaceOf: aResource [
 ]
 
 { #category : 'accessing' }
+WasmComponentInterface >> methodNamed: aName of: aResource [
+
+	^ self functionNamed: '[method]' , (self nameOf: aResource) , '.' , aName
+]
+
+{ #category : 'accessing' }
 WasmComponentInterface >> methodNamesOf: aResource [
 
 	^ (self functionsOf: aResource) select: [ :each | each isMethod ] thenCollect: [ :each | each shortName ]
+]
+
+{ #category : 'accessing' }
+WasmComponentInterface >> nameOf: aResource [
+
+	^ self nameOf: aResource ifAbsent: [ aResource name ]
+]
+
+{ #category : 'accessing' }
+WasmComponentInterface >> nameOf: aResource ifAbsent: aBlock [
+	"The resource can have another name here than in the interface that defines it."
+
+	^ items keys detect: [ :each | (items at: each) == aResource ] ifNone: aBlock
 ]
 
 { #category : 'accessing' }
