@@ -111,7 +111,8 @@ thing isOpen "false"
   store. A resource is dropped once.
 - When a function takes `own<thing>`, the component has the resource from then on,
   and it is closed for Pharo. With `borrow<thing>`, Pharo keeps it.
-- A closed resource signals a `WasmClosedError`.
+- A closed resource is a wrong value for each function that needs it: a `WasmValueError`
+  says so.
 - A static function belongs to the class: `(instance at: 'thing') at: 'merge'`.
 
 ### Those of Pharo

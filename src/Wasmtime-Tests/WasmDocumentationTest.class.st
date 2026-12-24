@@ -65,6 +65,12 @@ WasmDocumentationTest >> pages [
 ]
 
 { #category : 'private' }
+WasmDocumentationTest >> publishedModules [
+
+	^ WasmPublishedModule allSubclasses reject: [ :each | each isAbstract ]
+]
+
+{ #category : 'private' }
 WasmDocumentationTest >> runExamplesThat: aBlock [
 
 	| count failures |
@@ -90,7 +96,8 @@ WasmDocumentationTest >> testExamplesWithPublishedModules [
 
 	self timeLimit: 2 minutes.
 	self needLibrary.
-	WasmPublishedModule subclasses do: [ :each | self needModuleOf: each ].
+	WasmPublishedComponent subclasses do: [ :each | self needComponentOf: each ].
+	self publishedModules do: [ :each | self needModuleOf: each ].
 	self runExamplesThat: [ :example | self usesPublishedModule: example ]
 ]
 
@@ -112,5 +119,5 @@ WasmDocumentationTest >> testLinks [
 { #category : 'private' }
 WasmDocumentationTest >> usesPublishedModule: anExample [
 
-	^ WasmPublishedModule subclasses anySatisfy: [ :each | anExample includesSubstring: each name ]
+	^ self publishedModules anySatisfy: [ :each | anExample includesSubstring: each name ]
 ]

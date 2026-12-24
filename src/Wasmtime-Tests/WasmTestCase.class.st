@@ -52,6 +52,17 @@ WasmTestCase >> needCommand [
 ]
 
 { #category : 'running' }
+WasmTestCase >> needComponentOf: aPublishedComponentClass [
+	"Answer an instance, whose component comes from the checkout and not from the network."
+
+	| published |
+	self needLibrary.
+	published := aPublishedComponentClass new.
+	published install: (self needRepositoryFile: 'components/' , published archiveName).
+	^ published
+]
+
+{ #category : 'running' }
 WasmTestCase >> needLibrary [
 	"Answer the runtime, or skip the test when no library is found. The environment variable WASMTIME_DOWNLOAD asks to download it instead."
 

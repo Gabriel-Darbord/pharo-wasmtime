@@ -1,7 +1,7 @@
 "
 I am a program that somebody published as a WebAssembly module, used from Pharo. My subclasses say where it comes from, under which licence, and what it does.
 
-The module is not in this repository. I download it when asked, in one version, and check its SHA-256. The first use compiles it, which takes up to some seconds. I keep the compiled code beside the module, so that it is ready at once the next time.
+I download the module when asked, in one version, and check its SHA-256. The first use compiles it, which takes up to some seconds. I keep the compiled code beside the module, so that it is ready at once the next time.
 
 The program gets only what a method of mine gives it. It has a limit of time and of memory.
 
@@ -57,7 +57,7 @@ WasmPublishedModule >> compile [
 						 self name.
 						 directory fullName.
 						 self class name }) ].
-	module := WasmModule fromFile: self file.
+	module := self moduleClass fromFile: self file.
 	module saveCompiledTo: self compiledFile.
 	^ module
 ]
@@ -120,6 +120,12 @@ WasmPublishedModule >> module [
 ]
 
 { #category : 'private' }
+WasmPublishedModule >> moduleClass [
+
+	^ WasmModule
+]
+
+{ #category : 'private' }
 WasmPublishedModule >> moduleIn: aByteArray [
 	"The bytes of the module in the file that was downloaded."
 
@@ -148,7 +154,7 @@ WasmPublishedModule >> readCompiled [
 	"The module from the code that I kept, or nil. The code can be for another processor, when several computers share the folder."
 
 	self compiledFile exists ifFalse: [ ^ nil ].
-	^ [ WasmModule fromCompiledFile: self compiledFile ]
+	^ [ self moduleClass fromCompiledFile: self compiledFile ]
 		  on: WasmModuleError
 		  do: [ :error | nil ]
 ]

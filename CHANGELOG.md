@@ -23,6 +23,19 @@
   that they are given. By default they get nothing. The image answers, and the time
   limit holds, while they work with files.
 - Add three published programs as examples: QuickJS, esbuild and wasm-tools.
-- Show modules, instances, memories and runs of programs in the inspector.
-- Run the WebAssembly test suite, and compare the result with the command
-  `wasmtime`.
+- Load WebAssembly components with `WasmComponent`, and read their description: what they
+  need and what they offer, with the types of WIT. A module in the place of a component,
+  and the other way round, is an error that says so.
+- Call the functions of a component with objects of Pharo, and get objects back, for each
+  type of WIT that is not asynchronous. The error for a wrong value names the place in it.
+- Use the resources of a component like objects, and give objects of Pharo to a component
+  as resources. Each one is dropped once.
+- Answer the imports of a component with blocks, or a whole interface with one object. An
+  error in a block reaches the caller as it was.
+- Give WASI 0.2 to a component with the same `WasmProgram` as to a module. The network and
+  `wasi:http` are left out.
+- Add two components as examples, with their sources and the script that builds them:
+  Markdown, written in Rust, and QR codes, written in C.
+- Show modules, components, instances, memories and runs of programs in the inspector.
+- Run the WebAssembly test suite, and the test suites for components of WebAssembly and of
+  Wasmtime. Compare the results with the command `wasmtime`.

@@ -1,8 +1,11 @@
-# Three published programs
+# Published programs and components
 
-The package `Wasmtime-Examples` uses three programs that others wrote and
-published. None of them is in this repository. Each one is downloaded when you ask
-for it, in one version, and refused when its SHA-256 is not the one in the code.
+The package `Wasmtime-Examples` uses three programs that others published as modules, and
+two components that this project makes from libraries of others. Each one is downloaded
+when you ask for it, in one version, and refused when its SHA-256 is not the one in the
+code.
+
+The programs are modules, and none of them is in this repository:
 
 | Class | Program | Language | Origin | Licence |
 | --- | --- | --- | --- | --- |
@@ -10,7 +13,59 @@ for it, in one version, and refused when its SHA-256 is not the one in the code.
 | `WasmEsbuild` | esbuild 0.28.2 translates and bundles JavaScript and TypeScript | Go | [@esbuild/wasi-preview1](https://www.npmjs.com/package/@esbuild/wasi-preview1/v/0.28.2) on npm, from evanw/esbuild | MIT |
 | `WasmTools` | wasm-tools 1.264.0 reads and writes WebAssembly | Rust | [releases of bytecodealliance/wasm-tools](https://github.com/bytecodealliance/wasm-tools/releases/tag/v1.264.0), the archive for `wasm32-wasip1` | Apache-2.0 with the LLVM exception, Apache-2.0, or MIT |
 
-## Use them
+The components are in the folder [components](../components/README.md), with their
+sources, the script that builds them, and the licences:
+
+| Class | Component | Language | Made from | Licence |
+| --- | --- | --- | --- | --- |
+| `WasmMarkdown` | reads Markdown | Rust | [pulldown-cmark](https://github.com/pulldown-cmark/pulldown-cmark) 0.13.6 | MIT |
+| `WasmQRCode` | draws QR codes | C | [qrcodegen](https://github.com/nayuki/QR-Code-generator) 1.8.0 | MIT |
+
+## Use the components
+
+Download each one once:
+
+```smalltalk
+WasmMarkdown new download.
+WasmQRCode new download.
+```
+
+From Markdown to HTML, the headings, and the links:
+
+```smalltalk
+WasmMarkdown new htmlOf: 'some *words*' "'<p>some <em>words</em></p>
+'"
+```
+
+```smalltalk
+WasmMarkdown new linksOf: 'See [Pharo](https://pharo.org).' "{ 'Pharo' -> 'https://pharo.org' }"
+```
+
+HTML inside of the text is kept as it is. So clean the result before a page shows a text
+of somebody that you do not trust.
+
+A QR code is a `Form`. `correction:` says how much of it can be lost, and `scale:` how
+large it is:
+
+```smalltalk
+(WasmQRCode new
+	scale: 4;
+	formOf: 'https://pharo.org') extent "132 @ 132"
+```
+
+These classes are short. Each method calls one function of the component, and the
+component does the work. This is the same without them:
+
+```smalltalk
+| instance document |
+instance := WasmMarkdown new module instantiate.
+document := (instance at: 'pharo-wasmtime:markdown/documents' at: 'document')
+	value: '# Hello'
+	value: #( tables footnotes ).
+((document at: 'headings') value first at: #text) "'Hello'"
+```
+
+## Use the programs
 
 Download each one once:
 
@@ -67,5 +122,8 @@ run outputText
 
 `WasmModule >> imports` says what a module needs. All imports of
 `wasi_snapshot_preview1` are given by `run:`. For the others, see
-[Giving functions to a module](pharo-functions.md). A module that begins with the
-bytes `0 97 115 109 13 0 1 0` is a component, which this project does not run.
+[Giving functions to a module](pharo-functions.md).
+
+For a component, write `WasmComponent` in the place of `WasmModule`. A subclass of
+`WasmPublishedModule` answers it from `moduleClass`. A file says itself which one it is,
+and the wrong class signals an error that names the right one.
