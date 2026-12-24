@@ -158,6 +158,50 @@ WasmMemory >> indexOfZeroFrom: anOffset [
 		  in: self
 ]
 
+{ #category : 'inspecting' }
+WasmMemory >> inspectionBytes: aBuilder [
+
+	<inspectorPresentationOrder: 0 title: 'Bytes'>
+	| view |
+	view := WasmMemoryView on: self.
+	^ aBuilder newTable
+		  addColumn: (SpStringTableColumn new
+				   title: 'Address';
+				   evaluated: [ :offset | view addressTextAt: offset ];
+				   width: 90;
+				   yourself);
+		  addColumn: (SpStringTableColumn new
+				   title: 'Bytes';
+				   evaluated: [ :offset | view hexAt: offset ];
+				   yourself);
+		  addColumn: (SpStringTableColumn new
+				   title: 'Characters';
+				   evaluated: [ :offset | view charactersAt: offset ];
+				   yourself);
+		  items: view offsets;
+		  yourself
+]
+
+{ #category : 'inspecting' }
+WasmMemory >> inspectionTexts: aBuilder [
+
+	<inspectorPresentationOrder: 1 title: 'Texts'>
+	| view |
+	view := WasmMemoryView on: self.
+	^ aBuilder newTable
+		  addColumn: (SpStringTableColumn new
+				   title: 'Address';
+				   evaluated: [ :found | view addressTextAt: found key ];
+				   width: 90;
+				   yourself);
+		  addColumn: (SpStringTableColumn new
+				   title: 'Text';
+				   evaluated: [ :found | found value ];
+				   yourself);
+		  items: view texts;
+		  yourself
+]
+
 { #category : 'numbers' }
 WasmMemory >> int32AtOffset: anOffset [
 

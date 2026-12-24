@@ -77,6 +77,25 @@ WasmInstance >> findExtern: aName [
 									   extern }) ifTrue: [ WasmExtern in: store readFrom: extern ] ] ] ]
 ]
 
+{ #category : 'inspecting' }
+WasmInstance >> inspectedExterns [
+	"What I export, by name. Nothing while another process uses my store: the inspector must not wait."
+
+	^ store evaluate: [ self names collect: [ :name | name -> (self at: name) ] ] ifBusy: [ #(  ) ]
+]
+
+{ #category : 'inspecting' }
+WasmInstance >> inspectionExports: aBuilder [
+
+	<inspectorPresentationOrder: 0 title: 'Exports'>
+	^ aBuilder newTable
+		  addColumn: (SpStringTableColumn title: 'Name' evaluated: [ :each | each key ]);
+		  addColumn: (SpStringTableColumn title: 'Kind' evaluated: [ :each | each value kindName ]);
+		  addColumn: (SpStringTableColumn title: 'Value' evaluated: [ :each | each value printString ]);
+		  items: (self inspectedExterns collect: [ :each | StInspectorAssociationNode hostObject: each ]);
+		  yourself
+]
+
 { #category : 'accessing' }
 WasmInstance >> module [
 

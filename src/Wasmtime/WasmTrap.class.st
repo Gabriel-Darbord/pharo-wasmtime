@@ -82,6 +82,19 @@ WasmTrap >> frames [
 	^ frames
 ]
 
+{ #category : 'inspecting' }
+WasmTrap >> inspectionFrames: aBuilder [
+
+	<inspectorPresentationOrder: 0 title: 'Stack of the module'>
+	^ aBuilder newTable
+		  addColumn: (SpStringTableColumn title: 'Function' evaluated: [ :frame | frame functionName ifNil: [ '' ] ]);
+		  addColumn: (SpStringTableColumn title: 'Number' evaluated: [ :frame | frame functionIndex asString ]);
+		  addColumn: (SpStringTableColumn title: 'Module' evaluated: [ :frame | frame moduleName ifNil: [ '' ] ]);
+		  addColumn: (SpStringTableColumn title: 'Offset' evaluated: [ :frame | frame moduleOffset printStringHex ]);
+		  items: frames;
+		  yourself
+]
+
 { #category : 'accessing' }
 WasmTrap >> messageText [
 	"With the function that trapped, which is the first thing to look for."

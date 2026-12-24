@@ -199,6 +199,14 @@ WasmStore >> evaluate: aBlock [
 			  currentCall ifNil: [ self runtime critical: aBlock ] ifNotNil: [ currentCall evaluate: aBlock ] ]
 ]
 
+{ #category : 'evaluating' }
+WasmStore >> evaluate: aBlock ifBusy: anotherBlock [
+	"Evaluate the first block when I am open and no other process uses me, else the second one. A tool that must not wait asks me so."
+
+	self isOpen ifFalse: [ ^ anotherBlock value ].
+	^ mutex tryEnterCritical: aBlock ifLocked: anotherBlock
+]
+
 { #category : 'limits' }
 WasmStore >> fuel [
 	"What is left of the fuel, or nil when it has no limit."

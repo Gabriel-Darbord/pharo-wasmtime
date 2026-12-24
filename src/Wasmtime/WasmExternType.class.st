@@ -3,7 +3,7 @@ I am the type of something that a module imports or exports. My subclasses are t
 
 Example:
 
-	(WasmModule fromText: '(module (memory (export ""data"") 1 4))') exports first type ""a WasmMemoryType(1 to: 4 pages)""
+	(WasmModule fromText: '(module (memory (export ""data"") 1 4))') exports first type ""1 to: 4 pages""
 "
 Class {
 	#name : 'WasmExternType',
