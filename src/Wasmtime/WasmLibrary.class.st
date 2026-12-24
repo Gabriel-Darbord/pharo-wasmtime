@@ -447,3 +447,21 @@ WasmLibrary >> withCString: aString do: aBlock [
 
 	^ self withBytes: aString utf8Encoded asByteArray do: aBlock
 ]
+
+{ #category : 'memory' }
+WasmLibrary >> withCStrings: aCollection do: aBlock [
+	"Give the block the address of a table with the address of each text, in UTF-8 and followed by a zero."
+
+	| texts |
+	texts := OrderedCollection new.
+	^ [
+		  self allocate: (aCollection size max: 1) * 8 during: [ :table |
+				  aCollection withIndexDo: [ :each :index |
+						  | bytes text |
+						  bytes := each utf8Encoded asByteArray.
+						  text := texts addLast: (ExternalAddress allocate: bytes size + 1).
+						  LibC memCopy: bytes to: text size: bytes size.
+						  text uint8AtOffset: bytes size put: 0.
+						  table pointerAtOffset: index - 1 * 8 put: text ].
+				  aBlock value: table ] ] ensure: [ texts do: [ :each | each free ] ]
+]

@@ -28,6 +28,7 @@ Instance variables:
 - limits: the largest size of a memory and of a table, and how many instances, tables and memories there can be
 - timeLimit: the Duration of a call, or nil
 - fuelLimit: whether #fuel: was sent
+- programRun: the WasmProgramRun of my module, when it is a WASI program
 "
 Class {
 	#name : 'WasmStore',
@@ -43,7 +44,8 @@ Class {
 		'freeObjects',
 		'limits',
 		'timeLimit',
-		'fuelLimit'
+		'fuelLimit',
+		'programRun'
 	],
 	#category : 'Wasmtime-Running',
 	#package : 'Wasmtime',
@@ -79,6 +81,18 @@ WasmStore >> applyLimits [
 	self evaluate: [ self library call: #wasmtime_store_limiter with: { handle address } , limits ]
 ]
 
+{ #category : 'programs' }
+WasmStore >> beginProgram: aProgramRun with: aNativeConfiguration [
+	"Wasmtime keeps one WASI program for a store: its folders, its input. It takes the wasi_config_t. Most functions of WASI count as one instruction and take much longer, so the other processes get their turn earlier."
+
+	programRun := aProgramRun.
+	self evaluate: [
+			self library check: #wasmtime_context_set_wasi with: {
+					self context.
+					aNativeConfiguration } ].
+	engine configuration isMetered ifTrue: [ self sliceSize: 100000 ]
+]
+
 { #category : 'running' }
 WasmStore >> callAt: aNumber [
 	"The call that waits, by its number. The outermost one has the number 1."
@@ -87,6 +101,12 @@ WasmStore >> callAt: aNumber [
 	call := currentCall.
 	[ call number = aNumber ] whileFalse: [ call := call parent ].
 	^ call
+]
+
+{ #category : 'programs' }
+WasmStore >> checkHasNoProgram [
+
+	programRun ifNotNil: [ WasmError signal: 'This store has a WASI program already. Another one needs a store of its own.' ]
 ]
 
 { #category : 'private' }
@@ -431,4 +451,11 @@ WasmStore >> tryToRefer: anIndex at: anAddress [
 			  (self runtime ticketFor: anIndex in: number).
 			  (self runtime callbackNamed: #release).
 			  anAddress }
+]
+
+{ #category : 'running' }
+WasmStore >> waitUntil: aNumber [
+	"A module sleeps until the clock shows this number of milliseconds."
+
+	currentCall waitUntil: aNumber
 ]

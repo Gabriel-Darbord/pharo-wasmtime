@@ -196,8 +196,7 @@ WasmFunctionDeclarations class >> wasiFunctions [
 
 	^ #( #( wasi_config_new pointer #(  ) ) #( wasi_config_delete void #( pointer ) ) #( wasi_config_set_argv bool #( pointer size
 	           pointer ) ) #( wasi_config_set_env bool #( pointer size pointer pointer ) )
-	     #( wasi_config_set_stdin_bytes void #( pointer pointer ) ) #( wasi_config_set_stdout_custom void #( pointer pointer uint64
-	           pointer ) ) #( wasi_config_set_stderr_custom void #( pointer pointer uint64 pointer ) )
-	     #( wasi_config_preopen_dir bool #( pointer pointer pointer bool ) )
-	     #( wasmtime_context_set_wasi error #( pointer pointer ) ) )
+	     #( wasi_config_set_stdin_bytes void #( pointer pointer ) ) #( wasi_config_preopen_dir bool #( pointer pointer pointer
+	           bool ) ) #( wasmtime_context_set_wasi error #( pointer pointer ) )
+	     #( wasmtime_caller_export_get bool #( pointer pointer size pointer ) ) )
 ]

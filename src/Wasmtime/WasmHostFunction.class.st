@@ -31,6 +31,13 @@ WasmHostFunction class >> block: aBlock type: aTypeOrNil [
 		  yourself
 ]
 
+{ #category : 'accessing' }
+WasmHostFunction >> argumentCount [
+	"How many arguments the block gets."
+
+	^ type parameters size
+]
+
 { #category : 'converting' }
 WasmHostFunction >> as: anImport [
 	"Me with the type that a module asks for. It is known before the module runs whether the block fits."
@@ -59,12 +66,12 @@ WasmHostFunction >> block: aBlock type: aTypeOrNil [
 { #category : 'private' }
 WasmHostFunction >> checkBlockFor: aName [
 
-	block numArgs = type parameters size ifFalse: [
+	block numArgs = self argumentCount ifFalse: [
 			WasmLinkError signal: ('The block for {1} takes {2} arguments, and the type {3} gives it {4}.' format: {
 						 aName.
 						 block numArgs.
 						 type.
-						 type parameters size }) ]
+						 self argumentCount }) ]
 ]
 
 { #category : 'linking' }
@@ -88,8 +95,8 @@ WasmHostFunction >> defineOn: aLinker at: aModuleName at: aName nativeType: aFun
 ]
 
 { #category : 'values' }
-WasmHostFunction >> readArgumentsAt: anAddress in: aStore [
-	"C keeps the values, and frees them."
+WasmHostFunction >> readArgumentsAt: anAddress caller: aCaller in: aStore [
+	"What the block gets. C keeps the values, and frees them. The caller is a wasmtime_caller_t, for my subclass."
 
 	^ type
 		  read: type parameters size

@@ -12,6 +12,7 @@ Instance variables:
 - runtime: the library in use
 - handle: owns the wasm_engine_t
 - configuration: the WasmConfiguration that I was made with
+- systemModule: the WasmModule that WasmProgramRun needs, once compiled
 "
 Class {
 	#name : 'WasmEngine',
@@ -19,7 +20,8 @@ Class {
 	#instVars : [
 		'runtime',
 		'handle',
-		'configuration'
+		'configuration',
+		'systemModule'
 	],
 	#category : 'Wasmtime-Modules',
 	#package : 'Wasmtime',
@@ -98,4 +100,11 @@ WasmEngine >> runtime: aRuntime configuration: aConfiguration [
 		          releasedBy: #wasm_engine_delete
 		          named: 'engine'
 		          for: self
+]
+
+{ #category : 'private' }
+WasmEngine >> systemModule [
+	"See WasmProgramRun class>>systemText."
+
+	^ systemModule ifNil: [ systemModule := WasmModule fromText: WasmProgramRun systemText engine: self ]
 ]

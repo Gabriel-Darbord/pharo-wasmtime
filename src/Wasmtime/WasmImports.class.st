@@ -15,13 +15,15 @@ A block takes the type that the module asks for. #at:at:put: takes what another 
 Instance variables:
 - store: the WasmStore of the instance
 - definitions: for each pair of names, what stands for it
+- usesSystem: whether the module gets the functions of WASI as well
 "
 Class {
 	#name : 'WasmImports',
 	#superclass : 'Object',
 	#instVars : [
 		'store',
-		'definitions'
+		'definitions',
+		'usesSystem'
 	],
 	#category : 'Wasmtime-Running',
 	#package : 'Wasmtime',
@@ -34,6 +36,24 @@ WasmImports class >> in: aStore [
 	^ self new
 		  store: aStore;
 		  yourself
+]
+
+{ #category : 'programs' }
+WasmImports >> addProgram: aProgram [
+	"Give the module the functions of WASI, with what the program says. Answer the WasmProgramRun, which collects what the module writes."
+
+	| run |
+	run := WasmProgramRun of: aProgram in: store.
+	self addSystem.
+	run defineIn: self.
+	^ run
+]
+
+{ #category : 'programs' }
+WasmImports >> addSystem [
+	"Let Wasmtime define the functions of WASI that nobody else defines."
+
+	usesSystem := true
 ]
 
 { #category : 'accessing' }
@@ -63,6 +83,13 @@ WasmImports >> at: aModuleName at: aName type: aTypeOrNil do: aBlock [
 ]
 
 { #category : 'accessing' }
+WasmImports >> at: aModuleName at: aName withMemoryDo: aBlock [
+	"Let the module call the block. It gets the memory of the module first, and then what the module gives it. See WasmMemoryHostFunction."
+
+	definitions at: aModuleName -> aName put: (WasmMemoryHostFunction block: aBlock type: nil)
+]
+
+{ #category : 'accessing' }
 WasmImports >> at: aModuleName putAll: anInstance [
 	"Give the module all that an instance exports, under the same names."
 
@@ -73,39 +100,55 @@ WasmImports >> at: aModuleName putAll: anInstance [
 WasmImports >> checkMissing: aModule [
 
 	| missing |
-	missing := aModule imports reject: [ :each | definitions includesKey: each key ].
+	missing := aModule imports reject: [ :each | (definitions includesKey: each key) or: [ self isOfSystem: each ] ].
 	missing ifNotEmpty: [
-			WasmLinkError signal: ('The module needs what it was not given: {1}. Use #instantiateWith: to give it.' format:
-					 { (', ' join: (missing collect: [ :each | each printString ])) }) ]
+			WasmLinkError signal: ('The module needs what it was not given: {1}. Use #instantiateWith: to give it{2}.' format: {
+						 (', ' join: (missing collect: [ :each | each printString ])).
+						 ((missing anySatisfy: [ :each | each moduleName = self systemName ])
+							  ifTrue: [ ', or #run: for a WASI program' ]
+							  ifFalse: [ '' ]) }) ]
 ]
 
 { #category : 'private' }
 WasmImports >> define: aModule on: aLinker [
-	"A module can ask twice for the same."
+	"A module can ask twice for the same. What I have no definition for is known to the linker already: see #defineSystemOn:."
 
 	| defined |
 	defined := Set new.
 	aModule importsDo: [ :import :nativeType |
 			(defined includes: import key) ifFalse: [
 					defined add: import key.
-					((definitions at: import key) as: import)
-						defineOn: aLinker
-						at: import moduleName
-						at: import name
-						nativeType: nativeType
-						in: store ] ]
+					definitions at: import key ifPresent: [ :definition |
+							(definition as: import)
+								defineOn: aLinker
+								at: import moduleName
+								at: import name
+								nativeType: nativeType
+								in: store ] ] ]
+]
+
+{ #category : 'private' }
+WasmImports >> defineSystemOn: aLinker [
+	"All of WASI. My own definitions come after it, and take the place of some."
+
+	usesSystem ifFalse: [ ^ self ].
+	store library check: #wasmtime_linker_define_wasi with: { aLinker }.
+	store library call: #wasmtime_linker_allow_shadowing with: {
+			aLinker.
+			1 }
 ]
 
 { #category : 'initialization' }
 WasmImports >> initialize [
 
 	super initialize.
-	definitions := Dictionary new
+	definitions := Dictionary new.
+	usesSystem := false
 ]
 
 { #category : 'instantiating' }
 WasmImports >> instantiate: aModule [
-	"The linker of C is made for this instance alone. It holds only what the module asks for."
+	"The linker of C is made for this instance alone."
 
 	| linker |
 	aModule engine == store engine ifFalse: [
@@ -119,8 +162,15 @@ WasmImports >> instantiate: aModule [
 		named: 'linker'
 		for: self.
 	^ [
+		  self defineSystemOn: linker address.
 		  self define: aModule on: linker address.
 		  (WasmInstantiation of: aModule in: store linker: linker address) run ] ensure: [ linker release ]
+]
+
+{ #category : 'testing' }
+WasmImports >> isOfSystem: anImport [
+
+	^ usesSystem and: [ anImport moduleName = self systemName ]
 ]
 
 { #category : 'accessing' }
@@ -134,4 +184,11 @@ WasmImports >> store [
 WasmImports >> store: aStore [
 
 	store := aStore
+]
+
+{ #category : 'programs' }
+WasmImports >> systemName [
+	"The module that WASI programs import. The older wasi_unstable is not supported, and the newer versions are for components."
+
+	^ 'wasi_snapshot_preview1'
 ]

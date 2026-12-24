@@ -196,6 +196,39 @@ WasmHostFunctionTest >> testExportOfAnotherType [
 		raise: WasmLinkError
 ]
 
+{ #category : 'tests' }
+WasmHostFunctionTest >> testFunctionThatGetsNoMemory [
+
+	| module |
+	self needLibrary.
+	module := WasmModule fromText: '(module
+		(import "env" "print" (func $print (param i32)))
+		(func (export "run") (call $print (i32.const 8))))'.
+	self
+		should: [
+		((module instantiateWith: [ :given | given at: 'env' at: 'print' withMemoryDo: [ :memory :number | memory ] ]) at: 'run') value ]
+		raise: WasmLinkError.
+	self
+		should: [ module instantiateWith: [ :given | given at: 'env' at: 'print' withMemoryDo: [ :memory | memory ] ] ]
+		raise: WasmLinkError
+]
+
+{ #category : 'tests' }
+WasmHostFunctionTest >> testFunctionThatGetsTheMemory [
+
+	| module text |
+	self needLibrary.
+	module := WasmModule fromText: '(module
+		(import "env" "print" (func $print (param i32 i32)))
+		(memory (export "memory") 1)
+		(data (i32.const 8) "hello")
+		(func (export "run") (call $print (i32.const 8) (i32.const 5))))'.
+	((module instantiateWith: [ :given |
+		  given at: 'env' at: 'print' withMemoryDo: [ :memory :offset :size | text := memory stringAt: offset size: size ] ]) at: 'run')
+		value.
+	self assert: text equals: 'hello'
+]
+
 { #category : 'tests - linking' }
 WasmHostFunctionTest >> testMissingImport [
 

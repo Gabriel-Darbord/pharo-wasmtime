@@ -1,5 +1,5 @@
 "
-I am the library of Wasmtime in use, from its loading to the end of the VM. I make the default engine, I own the four functions of Pharo that C calls, and I run one call into WebAssembly at a time.
+I am the library of Wasmtime in use, from its loading to the end of the VM. I make the default engine, I own the three functions of Pharo that C calls, and I run one call into WebAssembly at a time.
 
 I am valid in one run of the VM only. After the image was saved and started again, my class makes another one of me, and what was made with me signals a WasmClosedError.
 
@@ -7,7 +7,7 @@ Example:
 
 	WasmRuntime current defaultEngine
 
-How C calls Pharo. Each function that C calls gets one integer from us, a ticket. It names a store, and something in this store: a block, a call, an object. I find the store with it. There are only four callbacks, whatever the number of blocks given to modules.
+How C calls Pharo. Each function that C calls gets one integer from us, a ticket. It names a store, and something in this store: a block, a call, an object. I find the store with it. There are only three callbacks, whatever the number of blocks given to modules.
 
 Instance variables:
 - library: the WasmLibrary, open
@@ -87,13 +87,17 @@ WasmRuntime >> addCallback: aName types: types returns: aType doing: aBlock [
 ]
 
 { #category : 'callbacks' }
-WasmRuntime >> call: aTicket arguments: arguments results: results continuation: continuation [
+WasmRuntime >> call: aTicket caller: aCaller arguments: arguments results: results continuation: continuation [
 	"A module calls a function of Pharo. I do not run it here: I only note it, and the module is suspended. The process that called the module runs the function then, see WasmCall."
 
 	| store call |
 	store := self storeOf: aTicket.
 	call := store currentCall.
-	call function: (store hostFunctionAt: (self numberOf: aTicket)) arguments: arguments results: results.
+	call
+		function: (store hostFunctionAt: (self numberOf: aTicket))
+		caller: aCaller
+		arguments: arguments
+		results: results.
 	continuation pointerAtOffset: 0 put: (self callbackNamed: #resume).
 	continuation uint64AtOffset: 8 put: (self ticketFor: call number in: store number).
 	continuation uint64AtOffset: 16 put: 0
@@ -129,6 +133,7 @@ WasmRuntime >> createCallbacks [
 		doing: [ :function :caller :arguments :argumentCount :results :resultCount :trap :continuation |
 				self
 					call: function
+					caller: caller
 					arguments: arguments
 					results: results
 					continuation: continuation ].
@@ -137,14 +142,6 @@ WasmRuntime >> createCallbacks [
 		types: { ticket }
 		returns: TFBasicType uint8
 		doing: [ :call | self resume: call ].
-	self
-		addCallback: #write
-		types: {
-				ticket.
-				address.
-				ticket }
-		returns: TFBasicType sint64
-		doing: [ :output :bytes :size | self write: bytes size: size on: output ].
 	self
 		addCallback: #release
 		types: { ticket }
@@ -261,11 +258,4 @@ WasmRuntime >> ticketFor: aNumber in: aStoreNumber [
 	"The integer that C keeps for us."
 
 	^ (aStoreNumber bitShift: 32) + aNumber
-]
-
-{ #category : 'callbacks' }
-WasmRuntime >> write: bytes size: aSize on: aTicket [
-	"A program writes on its output. Answer how many bytes were written, or the negative number of an error."
-
-	^ (self storeOf: aTicket) write: bytes size: aSize onOutput: (self numberOf: aTicket)
 ]

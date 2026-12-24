@@ -97,13 +97,13 @@ WasmCall >> finish [
 ]
 
 { #category : 'callbacks' }
-WasmCall >> function: aHostFunction arguments: arguments results: results [
+WasmCall >> function: aHostFunction caller: aCaller arguments: arguments results: results [
 	"My module calls a function of Pharo. I am called from C as well."
 
 	hostFunction := aHostFunction.
 	hostResults := results.
 	isHostDone := false.
-	[ hostArguments := aHostFunction readArgumentsAt: arguments in: store ]
+	[ hostArguments := aHostFunction readArgumentsAt: arguments caller: aCaller in: store ]
 		on: Error
 		do: [ :error | failure := error ]
 ]
@@ -255,4 +255,19 @@ WasmCall >> step [
 WasmCall >> store: aStore [
 
 	store := aStore
+]
+
+{ #category : 'running' }
+WasmCall >> waitUntil: aNumber [
+	"Let the other processes of Pharo work until the clock shows this number of milliseconds, or my time is over."
+
+	| now |
+	[
+		self checkDeadline.
+		now := Time millisecondClockValue.
+		now < aNumber ] whileTrue: [
+			| rest |
+			rest := aNumber - now min: 60000.
+			deadline ifNotNil: [ rest := rest min: deadline - now + 1 ].
+			(Delay forMilliseconds: rest) wait ]
 ]

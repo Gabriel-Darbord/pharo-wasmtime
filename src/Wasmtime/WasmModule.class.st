@@ -319,6 +319,27 @@ WasmModule >> readImports [
 	imports := imports asArray
 ]
 
+{ #category : 'running' }
+WasmModule >> run: aProgram [
+	"Run me as a WASI program, from its beginning to its end. The WasmProgram says what I get. Answer the WasmProgramRun, with what I wrote and the status that I ended with. A WasmTrap is signalled as always."
+
+	^ self run: aProgram in: (WasmStore on: engine)
+]
+
+{ #category : 'running' }
+WasmModule >> run: aProgram in: aStore [
+	"The store gives the limits. It must be a new one: a program runs once in a store."
+
+	| given run |
+	given := WasmImports in: aStore.
+	run := given addProgram: aProgram.
+	run runDuring: [
+			((given instantiate: self)
+				 at: '_start'
+				 ifAbsent: [ WasmArgumentError signal: 'This module is no WASI program: it exports no function _start.' ]) value ].
+	^ run
+]
+
 { #category : 'saving' }
 WasmModule >> saveCompiledTo: aFile [
 	"Keep what the compilation gave. WasmModule class>>#fromCompiledFile: reads it in a moment."
