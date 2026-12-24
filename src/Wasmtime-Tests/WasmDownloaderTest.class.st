@@ -76,12 +76,13 @@ WasmDownloaderTest >> testTargetWithoutAnArchive [
 
 { #category : 'tests' }
 WasmDownloaderTest >> testTheLibraryIsUnpackedWhole [
-	"The archive is made here, with the names that those of the releases have."
+	"The archive is made here, with the names that those of the releases have. A second archive takes the place of the first one."
 
 	| tree archive installed |
 	tree := directory / 'wasmtime-v1'.
 	(tree / 'lib') ensureCreateDirectory.
-	#( 'LICENSE' 'lib/libwasmtime.so' 'lib/libwasmtime.a' ) do: [ :name |
+	(tree / 'include' / 'wasmtime') ensureCreateDirectory.
+	#( 'LICENSE' 'include/wasmtime.h' 'include/wasmtime/error.h' 'lib/libwasmtime.so' 'lib/libwasmtime.a' ) do: [ :name |
 		(tree resolve: name) writeStreamDo: [ :stream | stream nextPutAll: name ] ].
 	archive := directory / 'archive.tar'.
 	self
@@ -89,12 +90,12 @@ WasmDownloaderTest >> testTheLibraryIsUnpackedWhole [
 						  archive fullName.
 						  directory fullName }))
 		equals: 0.
-	installed := (self uncheckedDownloaderFor: 'Linux x64') install: archive.
+	2 timesRepeat: [ installed := (self uncheckedDownloaderFor: 'Linux x64') install: archive ].
 	self assert: installed equals: directory / 'it''s installed' / 'lib' / 'libwasmtime.so'.
 	self assert: installed contents equals: 'lib/libwasmtime.so'.
 	self
 		assertCollection: ((directory / 'it''s installed') allFiles collect: [ :each | each basename ])
-		hasSameElements: #( 'LICENSE' 'libwasmtime.so' )
+		hasSameElements: #( 'LICENSE' 'wasmtime.h' 'error.h' 'libwasmtime.so' )
 ]
 
 { #category : 'tests' }
@@ -103,6 +104,7 @@ WasmDownloaderTest >> testTheLibraryOfWindowsIsUnpackedWhole [
 	| archive zip installed |
 	zip := ZipArchive new.
 	zip addString: 'the licence' as: 'wasmtime-v1/LICENSE'.
+	zip addString: 'the headers' as: 'wasmtime-v1/include/wasmtime.h'.
 	zip addString: 'the library' as: 'wasmtime-v1/lib/wasmtime.dll'.
 	zip addString: 'the static one' as: 'wasmtime-v1/lib/wasmtime.lib'.
 	archive := directory / 'archive.zip'.

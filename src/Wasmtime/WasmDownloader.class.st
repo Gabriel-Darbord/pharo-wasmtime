@@ -96,7 +96,7 @@ WasmDownloader >> initialize [
 
 { #category : 'downloading' }
 WasmDownloader >> install: anArchive [
-	"Check an archive that is already on the disk, unpack it, and answer the file of the library. I keep the library and its licence.
+	"Check an archive that is already on the disk, unpack it, and answer the file of the library. I keep the library, its headers and its licence.
 	They are unpacked beside their place, and moved when they are whole: the VM can die when it loads half a library."
 
 	| archive unpacking library |
@@ -111,15 +111,17 @@ WasmDownloader >> install: anArchive [
 			  ifFalse: [ self untar: archive to: unpacking ].
 		  library := (WasmLibrary fileIn: unpacking target: target) ifNil: [ self refuseToUnpack: archive ].
 		  self move: unpacking / 'LICENSE' to: directory / 'LICENSE'.
+		  self move: unpacking / 'include' to: directory / 'include'.
 		  self move: library to: directory / 'lib' / library basename ] ensure: [ unpacking ensureDeleteAll ]
 ]
 
 { #category : 'private' }
 WasmDownloader >> move: aFile to: aDestination [
+	"A file, or a folder with what is in it."
 
 	aDestination parent ensureCreateDirectory.
-	aDestination ensureDelete.
-	aFile moveTo: aDestination.
+	aDestination ensureDeleteAll.
+	aFile fileSystem rename: aFile path to: aDestination path.
 	^ aDestination
 ]
 
