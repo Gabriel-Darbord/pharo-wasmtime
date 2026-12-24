@@ -110,3 +110,28 @@ WasmTableAndGlobalTest >> testTableOfObjects [
 	self should: [ table growBy: 1 with: nil ] raise: WasmLimitError.
 	self assert: table size equals: 3
 ]
+
+{ #category : 'tests' }
+WasmTableAndGlobalTest >> testTag [
+	"A tag has no value. It is given to another module, which can then catch what the first one throws."
+
+	| store thrower catcher tag |
+	self needLibrary.
+	store := WasmStore new.
+	thrower := (WasmModule fromText: '(module
+	(tag $failure (export "failure") (param i32))
+	(func (export "fail") (throw $failure (i32.const 7))))') instantiateIn: store.
+	tag := thrower at: 'failure'.
+	self assert: tag class equals: WasmTag.
+	catcher := (WasmModule fromText: '(module
+	(import "thrower" "failure" (tag $failure (param i32)))
+	(import "thrower" "fail" (func $fail))
+	(func (export "run") (result i32)
+		(block $caught (result i32)
+			(try_table (catch $failure $caught) (call $fail))
+			(i32.const 0))))') instantiateIn: store with: [ :imports |
+			           imports
+				           at: 'thrower' at: 'failure' put: tag;
+				           at: 'thrower' at: 'fail' put: (thrower at: 'fail') ].
+	self assert: (catcher at: 'run') value equals: 7
+]

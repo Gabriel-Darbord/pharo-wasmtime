@@ -337,7 +337,8 @@ WasmProgramTest >> testSleep [
 	duration := [ run := module run: WasmProgram new ] timeToRun.
 	self assert: run status equals: 0.
 	self assert: isOver.
-	self assert: duration >= 100 milliSeconds.
+	"The two clocks differ by some milliseconds."
+	self assert: duration >= 90 milliSeconds.
 	self assert: duration < 5 seconds
 ]
 

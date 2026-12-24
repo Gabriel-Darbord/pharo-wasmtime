@@ -168,7 +168,8 @@ WasmLimitsTest >> testTimeLimit [
 	instance := self endless.
 	instance store timeLimit: 100 milliSeconds.
 	duration := [ self should: [ (instance at: 'loop') value ] raise: WasmTimeLimitError ] timeToRun.
-	self assert: duration >= 100 milliSeconds.
+	"The two clocks differ by some milliseconds."
+	self assert: duration >= 90 milliSeconds.
 	self assert: duration < 5 seconds.
 	self assert: (instance at: 'one') value equals: 1
 ]

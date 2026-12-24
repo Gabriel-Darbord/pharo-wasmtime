@@ -167,7 +167,7 @@ WasmCall >> readResult [
 	self subclassResponsibility
 ]
 
-{ #category : 'private' }
+{ #category : 'releasing' }
 WasmCall >> release [
 
 	store currentCall: parent.

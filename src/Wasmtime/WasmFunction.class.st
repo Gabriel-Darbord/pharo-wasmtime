@@ -27,7 +27,7 @@ Class {
 	#tag : 'Running'
 }
 
-{ #category : 'private' }
+{ #category : 'instance creation' }
 WasmFunction class >> in: aStore readFrom: anAddress [
 
 	^ self in: aStore native: (anAddress copyFrom: ExternContent + 1 to: ExternSize)

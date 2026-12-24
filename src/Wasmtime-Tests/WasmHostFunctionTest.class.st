@@ -199,31 +199,31 @@ WasmHostFunctionTest >> testExportOfAnotherType [
 { #category : 'tests' }
 WasmHostFunctionTest >> testFunctionThatGetsNoMemory [
 
-	| module |
+	| printer |
 	self needLibrary.
-	module := WasmModule fromText: '(module
+	printer := WasmModule fromText: '(module
 		(import "env" "print" (func $print (param i32)))
 		(func (export "run") (call $print (i32.const 8))))'.
 	self
 		should: [
-		((module instantiateWith: [ :given | given at: 'env' at: 'print' withMemoryDo: [ :memory :number | memory ] ]) at: 'run') value ]
+		((printer instantiateWith: [ :given | given at: 'env' at: 'print' withMemoryDo: [ :memory :number | memory ] ]) at: 'run') value ]
 		raise: WasmLinkError.
 	self
-		should: [ module instantiateWith: [ :given | given at: 'env' at: 'print' withMemoryDo: [ :memory | memory ] ] ]
+		should: [ printer instantiateWith: [ :given | given at: 'env' at: 'print' withMemoryDo: [ :memory | memory ] ] ]
 		raise: WasmLinkError
 ]
 
 { #category : 'tests' }
 WasmHostFunctionTest >> testFunctionThatGetsTheMemory [
 
-	| module text |
+	| printer text |
 	self needLibrary.
-	module := WasmModule fromText: '(module
+	printer := WasmModule fromText: '(module
 		(import "env" "print" (func $print (param i32 i32)))
 		(memory (export "memory") 1)
 		(data (i32.const 8) "hello")
 		(func (export "run") (call $print (i32.const 8) (i32.const 5))))'.
-	((module instantiateWith: [ :given |
+	((printer instantiateWith: [ :given |
 		  given at: 'env' at: 'print' withMemoryDo: [ :memory :offset :size | text := memory stringAt: offset size: size ] ]) at: 'run')
 		value.
 	self assert: text equals: 'hello'
