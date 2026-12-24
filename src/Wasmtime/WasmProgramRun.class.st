@@ -109,7 +109,7 @@ WasmProgramRun >> errorOutput [
 { #category : 'accessing' }
 WasmProgramRun >> errorText [
 
-	^ self errorOutput utf8Decoded
+	^ WasmText from: self errorOutput
 ]
 
 { #category : 'initialization' }
@@ -192,7 +192,7 @@ WasmProgramRun >> outputFor: aFile [
 { #category : 'accessing' }
 WasmProgramRun >> outputText [
 
-	^ self output utf8Decoded
+	^ WasmText from: self output
 ]
 
 { #category : 'inspecting' }
@@ -200,7 +200,7 @@ WasmProgramRun >> paneOf: someBytes on: aBuilder [
 	"The bytes as text, or as they are when they are no text."
 
 	| text |
-	text := [ someBytes utf8Decoded ]
+	text := [ WasmText from: someBytes ]
 		        on: ZnCharacterEncodingError
 		        do: [ :error | someBytes printString ].
 	^ aBuilder newText

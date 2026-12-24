@@ -40,21 +40,27 @@ Class {
 }
 
 { #category : 'converting' }
-WasmModule class >> bytesFromText: aString [
-	"Translate a module from its text form to its binary form."
+WasmModule class >> bytesFromEncodedText: aByteArray [
+	"The same, for a text in UTF-8. Wasmtime checks the encoding."
 
-	| library bytes |
+	| library |
 	library := WasmRuntime current library.
-	bytes := aString utf8Encoded asByteArray.
-	^ library withBytes: bytes do: [ :text |
+	^ library withBytes: aByteArray do: [ :text |
 			  library takeBytesFrom: [ :result |
 					  library
 						  check: #wasmtime_wat2wasm
 						  with: {
 								  text.
-								  bytes size.
+								  aByteArray size.
 								  result }
 						  orSignal: WasmModuleError ] ]
+]
+
+{ #category : 'converting' }
+WasmModule class >> bytesFromText: aString [
+	"Translate a module from its text form to its binary form."
+
+	^ self bytesFromEncodedText: aString utf8Encoded asByteArray
 ]
 
 { #category : 'instance creation' }
@@ -113,11 +119,16 @@ WasmModule class >> fromCompiledFile: aFile [
 WasmModule class >> fromFile: aFile [
 	"A module in its binary form, or in its text form."
 
+	^ self fromFile: aFile engine: WasmEngine default
+]
+
+{ #category : 'instance creation' }
+WasmModule class >> fromFile: aFile engine: anEngine [
+
 	| bytes |
 	bytes := aFile asFileReference binaryReadStreamDo: [ :stream | stream upToEnd ].
-	^ (self isBinary: bytes)
-		  ifTrue: [ self fromBytes: bytes ]
-		  ifFalse: [ self fromText: bytes utf8Decoded ]
+	(self isBinary: bytes) ifFalse: [ bytes := self bytesFromEncodedText: bytes ].
+	^ self fromBytes: bytes engine: anEngine
 ]
 
 { #category : 'instance creation' }

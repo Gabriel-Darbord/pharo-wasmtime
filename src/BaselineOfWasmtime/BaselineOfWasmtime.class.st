@@ -29,12 +29,12 @@ BaselineOfWasmtime >> baseline: spec [
 			spec
 				package: 'Wasmtime';
 				package: 'Wasmtime-Examples' with: [ spec requires: #( 'Wasmtime' ) ];
-				package: 'Wasmtime-Development' with: [ spec requires: #( 'Wasmtime' ) ];
+				package: 'Wasmtime-Development' with: [ spec requires: #( 'Wasmtime' 'Wasmtime-Examples' ) ];
 				package: 'Wasmtime-Tests' with: [ spec requires: #( 'Wasmtime' 'Wasmtime-Examples' 'Wasmtime-Development' ) ].
 			spec
 				group: 'Core' with: #( 'Wasmtime' );
 				group: 'Examples' with: #( 'Core' 'Wasmtime-Examples' );
-				group: 'Development' with: #( 'Core' 'Wasmtime-Development' );
+				group: 'Development' with: #( 'Core' 'Examples' 'Wasmtime-Development' );
 				group: 'Tests' with: #( 'default' 'Development' 'Wasmtime-Tests' );
 				group: 'default' with: #( 'Core' 'Examples' );
 				group: 'all' with: #( 'default' 'Development' 'Tests' ) ]

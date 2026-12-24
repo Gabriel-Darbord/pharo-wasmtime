@@ -19,6 +19,13 @@ Class {
 	#tag : 'Types'
 }
 
+{ #category : 'reading' }
+WasmIntegerType class >> readInt64At: anAddress offset: anOffset [
+	"Not with #int64AtOffset:, because its primitive in the VM (638) is wrong for an ExternalAddress: it cuts the numbers between 2 ** 60 and 2 ** 61, and those as far below zero."
+
+	^ (anAddress int32AtOffset: anOffset + 4) << 32 + (anAddress uint32AtOffset: anOffset)
+]
+
 { #category : 'testing' }
 WasmIntegerType >> includes: anObject [
 

@@ -380,7 +380,7 @@ WasmLibrary >> safeConfiguration [
 WasmLibrary >> stringOfVector: anAddress [
 	"The string of a wasm_byte_vec_t. A name in a module is always in UTF-8."
 
-	^ (self bytesOfVector: anAddress) utf8Decoded
+	^ WasmText from: (self bytesOfVector: anAddress)
 ]
 
 { #category : 'memory' }

@@ -217,7 +217,7 @@ WasmMemory >> int32AtOffset: anOffset put: aNumber [
 { #category : 'numbers' }
 WasmMemory >> int64AtOffset: anOffset [
 
-	^ self at: anOffset size: 8 do: [ :address | address int64AtOffset: 0 ]
+	^ self at: anOffset size: 8 do: [ :address | WasmIntegerType readInt64At: address offset: 0 ]
 ]
 
 { #category : 'numbers' }
@@ -260,7 +260,7 @@ WasmMemory >> stringAt: anOffset put: aString [
 WasmMemory >> stringAt: anOffset size: aSize [
 	"The text of some of my bytes, which are in UTF-8."
 
-	^ (self bytesAt: anOffset size: aSize) utf8Decoded
+	^ WasmText from: (self bytesAt: anOffset size: aSize)
 ]
 
 { #category : 'numbers' }

@@ -56,14 +56,7 @@ WasmGlobal >> kindName [
 { #category : 'evaluating' }
 WasmGlobal >> value [
 
-	^ store evaluate: [
-			  store library allocate: 32 during: [ :result |
-					  store library call: #wasmtime_global_get with: {
-							  store context.
-							  nativeAddress.
-							  result }.
-					  [ WasmValueType readValueAt: result offset: 0 in: store ] ensure: [
-						  store library call: #wasmtime_val_unroot with: { result } ] ] ]
+	^ self valueFrom: [ :address | WasmValueType readValueAt: address offset: 0 in: store ]
 ]
 
 { #category : 'accessing' }
@@ -83,4 +76,17 @@ WasmGlobal >> value: anObject [
 								store context.
 								nativeAddress.
 								value } ] ensure: [ store library call: #wasmtime_val_unroot with: { value } ] ] ]
+]
+
+{ #category : 'private' }
+WasmGlobal >> valueFrom: aBlock [
+	"The block gets the address of a wasmtime_val_t with my value. It is freed afterwards."
+
+	^ store evaluate: [
+			  store library allocate: 32 during: [ :result |
+					  store library call: #wasmtime_global_get with: {
+							  store context.
+							  nativeAddress.
+							  result }.
+					  [ aBlock value: result ] ensure: [ store library call: #wasmtime_val_unroot with: { result } ] ] ]
 ]

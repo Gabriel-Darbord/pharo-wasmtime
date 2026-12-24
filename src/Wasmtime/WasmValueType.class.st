@@ -86,7 +86,7 @@ WasmValueType class >> readValueAt: anAddress offset: anOffset in: aStore [
 	kind := anAddress uint8AtOffset: anOffset.
 	start := anOffset + 8.
 	kind = 0 ifTrue: [ ^ anAddress int32AtOffset: start ].
-	kind = 1 ifTrue: [ ^ anAddress int64AtOffset: start ].
+	kind = 1 ifTrue: [ ^ WasmIntegerType readInt64At: anAddress offset: start ].
 	kind = 2 ifTrue: [ ^ anAddress float32AtOffset: start ].
 	kind = 3 ifTrue: [ ^ anAddress float64AtOffset: start ].
 	kind = 4 ifTrue: [ ^ anAddress copyFrom: start + 1 to: start + 16 ].

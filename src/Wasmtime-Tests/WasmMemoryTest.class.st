@@ -43,6 +43,27 @@ WasmMemoryTest >> testGrow [
 ]
 
 { #category : 'tests' }
+WasmMemoryTest >> testLargeIntegers [
+	"A primitive of the VM is wrong for some of these."
+
+	| instance memory same |
+	instance := (WasmModule fromText:
+		             '(module (memory (export "data") 1) (func (export "same") (param i64) (result i64) local.get 0))') instantiate.
+	memory := instance at: 'data'.
+	same := instance at: 'same'.
+	(59 to: 63) do: [ :exponent |
+			#( -2 -1 0 1 ) do: [ :difference |
+					| number |
+					number := (2 ** exponent + difference) negated max: (2 ** 63) negated.
+					{
+						number.
+						(number negated min: 2 ** 63 - 1) } do: [ :each |
+							self assert: (same value: each) equals: each.
+							memory int64AtOffset: 8 put: each.
+							self assert: (memory int64AtOffset: 8) equals: each ] ] ]
+]
+
+{ #category : 'tests' }
 WasmMemoryTest >> testMemoryMadeInPharo [
 
 	| store memory module |
