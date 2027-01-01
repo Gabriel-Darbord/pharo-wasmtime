@@ -41,7 +41,7 @@ jobs:
           echo "$WASMTIME_SHA256  $RUNNER_TEMP/wasmtime.tar.xz" | sha256sum --check
           tar -xJf "$RUNNER_TEMP/wasmtime.tar.xz" -C "$RUNNER_TEMP"
           echo "WASMTIME_COMMAND=$RUNNER_TEMP/$WASMTIME_ARCHIVE/wasmtime" >> "$GITHUB_ENV"
-      - uses: hpi-swa/setup-smalltalkCI@bd371622e26479466c994aa017a562df71b26957 # 1.6.4
+      - uses: hpi-swa/setup-smalltalkCI@3694f9e08b2469f24becbb56f5e2594c0bd326d2 # 1.6.5
         with:
           smalltalk-image: ${{ inputs.smalltalk }}
       - name: Run the tests
